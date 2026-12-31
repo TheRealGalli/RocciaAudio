@@ -1,10 +1,10 @@
 <p align="center">
-  <a href="https://rocciamcp.com/modules.html#audio"><img src=".github/roccia-audio.jpg" width="100%" alt="Roccia Audio · a green waveform spirals into a vinyl record"></a>
+  <a href="https://rocciamcp.com/modules.html#audio"><img src="docs/roccia-audio.jpg" width="100%" alt="Roccia Audio · a green waveform spirals into a vinyl record"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/TheRealGalli/roccia-mcp"><b>Roccia MCP</b></a> &nbsp; / &nbsp;
-  <b>Audio</b> &nbsp; · &nbsp; <a href="https://rocciamcp.com/modules.html#vision">Vision</a> &nbsp; · &nbsp;
+  <b>Audio</b> &nbsp; · &nbsp; <a href="https://github.com/TheRealGalli/RocciaVision">Vision</a> &nbsp; · &nbsp;
   <a href="https://rocciamcp.com/">Open Studio ↗</a>
 </p>
 
@@ -26,7 +26,7 @@
   <a href="CREDITS.md"><b>Credits</b></a>
 </p>
 
-# Roccia Audio · 0.15.1
+# Roccia Audio · 0.15.2
 
 **Your AI plays the instruments. You can change every note.**
 
@@ -35,7 +35,7 @@ Claude or another MCP client writes a score you can edit. Your computer plays it
 instruments and synthesizers, mixes the tracks and masters the version you choose.
 
 **[Try Studio](https://rocciamcp.com/)** · **[Download Roccia MCP with Audio](https://rocciamcp.com/Roccia%20MCP.zip)** ·
-[Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.1/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
+[Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.2/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
 
 For example, this line places two claps in the score.
 
@@ -45,7 +45,9 @@ For example, this line places two claps in the score.
 
 Change `12` to `13` and that clap lands one sixteenth later. The rest of the arrangement stays where it was.
 
-**[New in 0.15.1](CHANGELOG.md)** · Filter seven [vocal chains](skill/roccia-music/references/vocals.md)
+**[New in 0.15.2](CHANGELOG.md)** · [Convert live Vision contacts](docs/contacts.md) to editable tracks.
+
+Filter seven [vocal chains](skill/roccia-music/references/vocals.md)
 by role, from lead to ad-lib. Check a quiet phrase before cutting its backing and catch silent channels
 or stereo cancellation. The [Audio starter](docs/install.md) works on its own or inside Roccia MCP.
 
@@ -192,9 +194,13 @@ For repeated instructions, `project_commands` can save your preferences locally 
 To check timing without rendering, use `studio_av_score` with `action="preview"` and `controls="score"`.
 Use `track_signals` for separate impulses from individual written parts and `controls="mix"` for
 measurements from an existing, matching master. [The timing guide](skill/roccia-music/references/av-controls.md)
-explains how to share a saved version’s timing with [Roccia Vision](https://rocciamcp.com/modules.html#vision).
+explains how to share a saved version’s timing with [Roccia Vision](https://github.com/TheRealGalli/RocciaVision).
 Place the two modules side by side in Roccia MCP and open the parent folder in Claude or another MCP client.
-Audio runs independently. This download contains no Vision files.
+Audio runs independently. Download Vision separately from the [module directory](https://rocciamcp.com/modules.html).
+
+**From movement to an editable track.** Assign local samples to zones in Vision, then export the contacts.
+The [contact importer](docs/contacts.md) turns their timing and strength into separate Audio tracks. Keep the original
+timing or choose a grid. This helper is in the source repository and is available [as a standalone Python script](https://raw.githubusercontent.com/TheRealGalli/RocciaAudio/main/scripts/import_contacts.py). Find it in the starter under `motore/scripts/import_contacts.py`.
 
 ## Find a synth by sound
 

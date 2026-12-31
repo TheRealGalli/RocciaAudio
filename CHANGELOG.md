@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2 · From live gestures to editable tracks
+
+Use the [contact importer](docs/contacts.md) in the starter or source checkout to map zones from Roccia Vision to sounds, preserving their timing or snapping the events to a grid. The importer prints a score fragment and leaves existing projects untouched. The starter includes updated installation notes and the Audio cover.
+
 ## 0.15.1 · Portable starter folders
 
 Both starter ZIPs now set Unix directory permissions explicitly. On macOS and Linux, extractors
