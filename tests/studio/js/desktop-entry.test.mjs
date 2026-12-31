@@ -12,6 +12,9 @@ test('desktop offers a tour before installation, preserves retry and only hides 
   assert.match(el.innerHTML,/Come funziona[\s\S]*data-az="demo">Demo<\/button>/);
   const initial=el.innerHTML;
   assert.match(initial,/Apri cartella.*data-az="scarica".*Scarica MCP/);
+  assert.match(initial,/https:\/\/rocciamcp\.com\/modules\.html/);
+  assert.match(initial,/Roccia Audio incluso.*Roccia Vision riservato via AI.*Claude/);
+  assert.doesNotMatch(initial,/RocciaVision|Vision\.zip/);
   assert.doesNotMatch(initial,/king-repo|Riapri Roccia MCP/);
   assert.doesNotMatch(el.innerHTML,/king-steps|Copia per|Scrivi la tua|I tuoi progetti/i);
 

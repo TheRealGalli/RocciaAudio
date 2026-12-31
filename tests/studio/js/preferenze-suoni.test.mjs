@@ -226,10 +226,13 @@ test('folder API binds identity to the chosen directory before the picker return
       name:'Roccia MCP',kind:'directory',
       queryPermission:async()=> 'granted',
       getUniqueId:async()=>active,
-      async getDirectoryHandle(){return this;},
+      async getDirectoryHandle(name, options){
+        if(!options?.create) throw new DOMException('Missing directory','NotFoundError');
+        return this;
+      },
       async getFileHandle(name){
         if(name==='LEGGIMI.md') return {};
-        throw Error('missing');
+        throw new DOMException('Missing file','NotFoundError');
       },
     };
   };

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.15.0 · Roccia Audio, vocal chains and mix diagnostics
+
+### Audio distribution
+
+- Roccia Audio now has its [own source repository](https://github.com/TheRealGalli/RocciaAudio).
+  The [Roccia MCP portal](https://github.com/TheRealGalli/roccia-mcp) assembles the shared workspace.
+- New shared installations keep Studio under `Roccia MCP/Roccia Audio/`. The standalone Audio starter
+  contains just `Roccia Audio/`. Existing folders with `motore/` directly inside them stay in place.
+- The Python distribution, CLI and audio server ID remain `roccia-mcp`. See [installation and updates](docs/install.md).
+
+### Vocal production and mix review
+
+- Filter seven editable vocal recipes by role with `vocal_plugins(recipe="list", role="double")`.
+  Roles include lead, double, ad-lib, backing and effects. The recipe identifies which built-in
+  step to keep when an optional native replacement is unavailable. See the [vocal guide](skill/roccia-music/references/vocals.md).
+- Check silent channels and stereo cancellation before applying EQ. During speech analysis,
+  `song_context` can use the stronger channel where summing the two would lose the phrase.
+- `studio_diagnose` distinguishes quiet or gated excerpts from digital silence. It checks adjacent
+  phrases at mixer sample boundaries, including fractional offsets. A weak take or partial comparison
+  can put a processor suggestion on hold. Review the active phrase before retrying.
+- Compact diagnosis and processor responses share repeated measurements and descriptions. Follow
+  the [listening guide](skill/roccia-music/references/listening.md) to review the selected pair, keep
+  safeguards and audition a proposed change without stacking cuts on one track.
+
 ## 0.14.0 · Listening in context
 
 - Start with `guide(topic="tasks")` for 19 short workflows. Load individual genre sections and

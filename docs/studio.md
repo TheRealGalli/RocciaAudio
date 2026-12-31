@@ -1,4 +1,4 @@
-# Vibe Producer · Roccia MCP V11
+# Vibe Producer · Roccia Audio
 
 [Novità della V11](v11.md) · [Idea a voce](idea-a-voce.md) · [Effetti sulla voce](voce-creativa.md) · [Confronta master](master-trials.md) · [Forma e interventi MCP](producer-tools.md) · [Automazioni](automazione.md) · [MIDI](midi-studio.md)
 
@@ -6,7 +6,7 @@
 La Tela segue i passaggi pubblicati con `studio_live`. Durante la bozza puoi ascoltare. Alla conferma della
 versione puoi modificarla, registrare e salvarne una copia. Il master della versione si ascolta dal vinile.
 
-Segui i [primi passi](primi-passi.md). Sul computer scegli **Scarica MCP** e autorizza la Scrivania oppure estrai lo ZIP. Apri **Roccia MCP**, la cartella che contiene `motore`. Usa **Come funziona → Copia istruzioni di installazione** per completare l’installazione e collegare il client. Se hai già una cartella, usa **Apri cartella**.
+Segui i [primi passi](primi-passi.md). Sul computer scegli **Scarica MCP** e autorizza la Scrivania oppure estrai lo ZIP. Apri **Roccia MCP** o la sua sottocartella **Roccia Audio**. Il modulo Audio contiene `motore/` e `progetti/`. Usa **Come funziona → Copia istruzioni di installazione** per completare l’installazione e collegare il client. Se hai già una cartella, usa **Apri cartella**.
 
 Chiedi un beat alla tua AI. Il brano appare in **I tuoi progetti** appena il modello crea `project.json`. Dalla Home libera, la prima bozza di un solo nuovo progetto apre la Tela. Per un progetto già presente seleziona **LIVE**. Studio segue gli aggiornamenti di `studio_live` e conserva le modifiche locali in corso. **Riprendi** torna al progetto aperto o al più recente. Il browser richiede l’accesso alla cartella sul computer.
 
@@ -32,7 +32,7 @@ Nel progetto aperto trovi **Elimina progetto** in **Azioni** e nell’elenco del
 
 Studio sposta la cartella intera, inclusi registrazioni e master, in `.studio/cestino-progetti/`. Per recuperarla, mostra le cartelle nascoste, riporta la cartella sotto `progetti/` e ridalle il nome originale se è libero. Evita di sovrascrivere un progetto esistente. Quando apri la cartella dal browser, Studio crea e verifica una copia prima di rimuovere i file originali. Lascia spazio libero sufficiente e tieni la pagina aperta fino alla conferma.
 
-Il comando riguarda i progetti Roccia MCP direttamente sotto `progetti/`. Termina prima gli eventuali lavori in corso. Per progetti esterni, collegamenti o cartelle che contengono altri progetti, usa il gestore file del computer.
+Il comando riguarda i progetti di Roccia Audio direttamente sotto `progetti/`. Termina prima gli eventuali lavori in corso. Per progetti esterni, collegamenti o cartelle che contengono altri progetti, usa il gestore file del computer.
 
 ## Prova guidata
 

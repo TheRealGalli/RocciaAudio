@@ -1,6 +1,10 @@
-# Roccia MCP
+# Roccia Audio
 
-This is the shared workspace. The folder that contains this file is the root. Keep the music here.
+This file is installed at the root of the Audio module, the folder containing `motore/`.
+In a shared Roccia MCP workspace, read the common instructions in the parent folder too.
+All paths below are relative to Audio. Keep songs, recordings and Studio state inside this module.
+Older workspaces with `motore/` directly under Roccia MCP remain usable. If two installations are
+present, confirm which one to use before writing. Never merge libraries or move the user’s files.
 Read `motore/AGENTS.md` before setup, updates or production. Follow the conversation language unless asked otherwise.
 Use it for all new titles, messages, notes and reports. Pass its tag to `project_new(language=...)`.
 Preserve supplied names, existing titles, lyrics, IDs and paths.
@@ -12,6 +16,13 @@ Preserve supplied names, existing titles, lyrics, IDs and paths.
 5. To compare a phrase on vN or live, use `studio_diagnose` with zero-based `bars=[start,end]` (end excluded), `tracks=[focus_id]` and `without=[layer_id]`. Set `post_bus=true` to estimate the pre-master with native effects and sidechain. Before mastering use `studio_inspect` and `studio_diagnose` for the chosen version. Check local plugin and sound availability, locks, Auto and any edits already printed. Preserve Spazio voce automation and the chosen master profile. Check relevant processors with `studio_processors` and `studio_audition`. Use `studio_masters` for matched comparisons and save only a confirmed choice. Compare any proposed changes in a new version and verify the actual WAV.
 6. For vocals read `guide(topic="vocals")`, check `vocal_plugins(recipe="list")` and audition the chosen steps on the recorded phrase. Preserve originals. Use `studio_diagnose(publish=true)` for a diagnosis visible in folder Studio. Only index explicitly licensed external files with `user_samples_add`. Run `licence_audit` before delivery.
 7. Keep reusable user sounds and original stars under `suoni-miei/`. Keep editor state in `.studio/`. Reserve `motore/` for the engine and its dependencies. Use `renders/vN/` only on request for the matching version, and `export/` for delivery. Keep the root clear of individual songs, downloads and temporary copies.
+
+## Timing for a visual project
+
+Roccia Audio works independently. Roccia Vision is a private module available separately through
+an AI client such as Claude. Preview timing for the selected saved version with `studio_av_score`.
+For an authorised handoff, follow `guide(topic="av-controls")` and check the target project ID,
+version and AV revision. Keep timing maps private and separate from the shared installation files.
 
 ## Comandi personali per progetto / Local project commands
 

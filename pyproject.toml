@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "roccia-mcp"
-version = "0.14.0"
-description = "AI music MCP server: make beats, songs, film and game music and sound design with Claude or any MCP client. Real sampled instruments, a free sound library, synth recipes, an arrangement engine that mixes, masters and measures, MP3/stems/MIDI out. Built in collaboration with Claude."
+version = "0.15.0"
+description = "Roccia Audio, the music server for Roccia MCP: make beats, songs, film and game music and sound design with Claude or any MCP client. Real sampled instruments, a free sound library, synth recipes, an arrangement engine that mixes, masters and measures, MP3/stems/MIDI out. Built in collaboration with Claude."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -53,10 +53,11 @@ dev = ["pytest>=8", "ruff>=0.6"]
 roccia-mcp = "roccia_music.server:main"
 
 [project.urls]
-Homepage = "https://github.com/TheRealGalli/roccia-mcp"
-Documentation = "https://github.com/TheRealGalli/roccia-mcp#readme"
-Issues = "https://github.com/TheRealGalli/roccia-mcp/issues"
-Credits = "https://github.com/TheRealGalli/roccia-mcp/blob/main/CREDITS.md"
+Homepage = "https://rocciamcp.com"
+Repository = "https://github.com/TheRealGalli/RocciaAudio"
+Documentation = "https://github.com/TheRealGalli/RocciaAudio#readme"
+Issues = "https://github.com/TheRealGalli/RocciaAudio/issues"
+Credits = "https://github.com/TheRealGalli/RocciaAudio/blob/main/CREDITS.md"
 
 [tool.hatch.build]
 # Walk only the two source trees. Explicitly select runtime files there, so

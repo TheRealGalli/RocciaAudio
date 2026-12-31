@@ -1,5 +1,11 @@
 # Timing and motion
 
+Audio can preview timing independently. Vision is a separate private module for authorised users.
+For a handoff, check that the intended `Roccia Vision/` sits beside `Roccia Audio/`, or verify
+the explicit `VISIONS_HOME` project directory or `ROCCIA_VISION_DIR` engine path. Never write
+into a guessed project. Share the song and scene IDs, saved version, timing hash and AV revision
+with the other agent. Each process must verify the current version before acting.
+
 Use `studio_av_score` with the saved technical version (for example `v7`) of the existing Music project. Resolve the visible variant and revision first. Never create a song to exchange timing.
 
 For a transition add `bars=[7,9], hit_groups=["kick","snare"]` to a preview. Use names from the full

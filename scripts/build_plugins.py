@@ -267,7 +267,7 @@ def license_texts(dest: Path, cache: Path) -> None:
         "DEALINGS IN THE SOFTWARE.\n", encoding="utf-8")
 
 
-RELEASE = "https://github.com/TheRealGalli/roccia-mcp/releases/download/plugins-v{v}/"
+RELEASE = "https://github.com/TheRealGalli/RocciaAudio/releases/download/plugins-v{v}/"
 
 
 def sources_md(meta: dict, version: int) -> str:

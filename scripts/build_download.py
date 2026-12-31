@@ -1,4 +1,4 @@
-"""Publish a self-contained Roccia MCP starter from a Git tree, never a user's installation."""
+"""Build the standalone Roccia Audio module from a Git tree, never a user's installation."""
 import argparse
 import io
 import json
@@ -10,14 +10,14 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 REPO = Path(__file__).resolve().parents[1]
-NAME = "Roccia MCP"
+NAME = "Roccia Audio"
+SOURCE_PATHS = ("src", "skill", "scripts", "docs", "pyproject.toml", "AGENTS.md", "CLAUDE.md",
+                "README.md", "LICENSE", "NOTICE", "CREDITS.md", "CHANGELOG.md")
 
 
 def build(dest: Path, tree="HEAD"):
     # git archive deliberately excludes installed libraries, projects, caches and build products.
-    snapshot = subprocess.check_output(["git", "archive", "--format=zip", tree, "--", "src", "skill",
-                                        "scripts", "docs", "pyproject.toml", "AGENTS.md", "CLAUDE.md",
-                                        "README.md", "LICENSE", "NOTICE", "CREDITS.md", "CHANGELOG.md"], cwd=REPO)
+    snapshot = subprocess.check_output(["git", "archive", "--format=zip", tree, "--", *SOURCE_PATHS], cwd=REPO)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / NAME
         engine = root / "motore"

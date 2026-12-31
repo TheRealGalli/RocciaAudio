@@ -1,6 +1,7 @@
 # Sound pack, starter set and user samples
 
-Roccia MCP uses three kinds of sound libraries, all searched together by `sounds_search`:
+Roccia Audio searches all three libraries together with `sounds_search`.
+Existing [sound releases](https://github.com/TheRealGalli/roccia-mcp/releases/tag/sounds-v2) retain their original URLs. Build new releases in the [Audio repository](https://github.com/TheRealGalli/RocciaAudio).
 
 | Library | Where | Ref prefix | Licence |
 |---|---|---|---|

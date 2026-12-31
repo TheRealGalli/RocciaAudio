@@ -90,7 +90,7 @@ def _text(url: str | None, cartella: str | None, problem: str | None, exists: bo
     c = cartella or "<the studio folder>"
     L = ["# Roccia MCP: the browser interface", ""]
     if url and url.startswith("file:"):
-        L.append(f"Open {url} in Chrome or Edge and select the Roccia MCP folder. No server is needed.")
+        L.append(f"Open {url} in Chrome or Edge and select the Audio folder containing motore/. No server is needed.")
     elif url:
         L.append(f"The studio is running. Give the user this link to open it in Chrome or Edge: {url}")
     else:
@@ -98,7 +98,7 @@ def _text(url: str | None, cartella: str | None, problem: str | None, exists: bo
                  "`roccia-mcp studio` in a terminal (it prints the link).")
     if problem and url:
         L.append(f"Note: {problem}")
-    L += ["", f"Roccia MCP folder: `{c}`" + ("" if exists else " (create this folder and its progetti, motore, "
+    L += ["", f"Roccia Audio folder: `{c}`" + ("" if exists else " (create this folder and its progetti, motore, "
                                                           "suoni-miei and .studio subfolders first)"),
           "The user sees this folder live: every file you write there shows up in the browser within about two "
           "seconds, and what they change in the browser is written there for you to read.", "",

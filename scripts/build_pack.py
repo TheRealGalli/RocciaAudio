@@ -58,7 +58,7 @@ from roccia_music.sounds import index as IDX  # noqa: E402
 from roccia_music.sounds.policy import FREE_LICENCES, PACK_ALLOWED, SHARE_ALIKE_LICENCES, has_doubt, music_use_for, normalize_licence  # noqa: E402
 from roccia_music.sounds.user import AUDIO_EXT, guess_category, quick_analysis  # noqa: E402
 
-GITHUB_REPO = "TheRealGalli/roccia-mcp"
+GITHUB_REPO = "TheRealGalli/RocciaAudio"
 DEFAULT_BASE_URL = f"https://github.com/{GITHUB_REPO}/releases/download/sounds-v{{version}}/"
 STARTER_DIR = os.path.join(REPO, "src", "roccia_music", "sounds", "starter")
 LOSSLESS_CONVERT = {".wav", ".aif", ".aiff"}

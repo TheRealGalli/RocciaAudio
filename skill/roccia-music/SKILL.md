@@ -1,9 +1,9 @@
 ---
 name: roccia-music
-description: Make real music through code with the Roccia MCP - beats, songs, film and game music, sound design and effects - with sampled real instruments, synth recipes, a JSON arrangement engine, objective mix measurements and a free sound pack. Use when the user asks to make, compose, produce, remix or sound-design music, a beat, a track, a jingle or a game/film cue, names a genre or a reference song, or says "download this and make me a beat".
+description: Make real music through code with Roccia Audio for Roccia MCP - beats, songs, film and game music, sound design and effects - with sampled real instruments, synth recipes, a JSON arrangement engine, objective mix measurements and a free sound pack. Use when the user asks to make, compose, produce, remix or sound-design music, a beat, a track, a jingle or a game/film cue, names a genre or a reference song, or says "download this and make me a beat".
 ---
 
-# Roccia MCP
+# Roccia Audio for Roccia MCP
 
 For a focused workflow use `guide(topic="tasks")` or go directly to `task:cast`, `task:dense`, `task:voice`,
 `task:mix`, `task:dj`, `task:vision` or `task:deliver`. Use the returned guide arguments when more detail
@@ -17,7 +17,10 @@ When the user delegates, pick a restrained starting point. For a DJ edit use `gu
 Start with one focal part and enough support to establish the groove. Check timing, register, envelope and
 level before adding a layer. Compare with that layer muted. Use a denser arrangement when requested.
 
-Use the same **Roccia MCP** folder as the browser. The default is `~/Desktop/Roccia MCP`.
+Use the same **Audio folder** as Studio. Find the parent of `motore/`. This is normally
+`~/Desktop/Roccia MCP/Roccia Audio`, the standalone `Roccia Audio/` or an existing
+`Roccia MCP/` with `motore/` directly inside. Verify the configured path before writing.
+If two installations are present, resolve the intended one first. Never merge projects.
 Keep the engine in `motore/`, each song in `progetti/<slug>/`, reusable sounds in `suoni-miei/`
 and session state in `.studio/`. Resolve displayed rows with `studio_rows` before editing. Check version, track IDs and take.
 Compose with the user in chat or through Vibe Producer. For a shared project start with `guide(topic="session")`.
@@ -92,8 +95,8 @@ Built in collaboration with Claude.
    variant, revision and scene titles, sound labels, live messages, notes and reports. Preserve supplied names, existing
    titles, lyrics, tool names, IDs and paths unless explicitly asked to change them. When adding to `NOTES.md`, write
    headings and observations in that language, keeping earlier notes intact.
-2. Call `doctor()`. Roccia MCP is **one package and nothing in it is optional**: the five free plugins, the whole
-   sound library, the CLAP ear and stem separation all belong to it, and the method below needs them. If
+2. Call `doctor()`. A full Audio installation includes the five free plugins, the whole
+   sound library, the CLAP ear and stem separation. No Vision installation is required. If
    `installation.complete` is false, say what is missing and the total size (`sounds_status(check_updates=true)` gives
    the exact figure; from zero it is about 6.7 GB: plugins 0.35 GB, sounds 5.6 GB, listening models 0.7 GB), ask
    **once**, and download everything with `sounds_install()` (long: start it with `job_start`). Nothing has to be
@@ -213,7 +216,7 @@ poll `job_status(job_id, wait_s=30)` until `status` is `done` (the `result` is e
 - **Free plugins come with the package**: Surge XT, Dexed and Odin2 (they play the synth recipes), CHOW Tape Model
   and Airwindows Consolidated (tape, console and density on buses and master), with Surge XT's patches and Dexed's
   cartridges. `sounds_install()` downloads the file made for this computer with everything else and unpacks it into
-  Roccia MCP's own folder: no installers, no clicks. If `doctor()` lists them as missing, `plugins_install()` (no
+  the Audio data folder. If `doctor()` lists them as missing, `plugins_install()` (no
   arguments) repairs them. They are open source (GPL-3 / MIT) and their authors' own builds. OTT and TDR Nova are
   closed source and not part of the package: nothing needs them (the bus key `"ott"` uses Roccia's own multiband when
   Xfer OTT is missing). Do not propose them; only if the user asks, `plugins_install(["OTT"])` shows the maker's

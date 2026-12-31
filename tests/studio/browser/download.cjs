@@ -53,7 +53,12 @@ async function run(page,origin) {
   catch(e) { console.error(errors,await page.locator('#avvio').innerText().catch(()=>null)); throw e; }
   const result=await page.evaluate(async()=>{
     const parent=await navigator.storage.getDirectory();
-    const root=await parent.getDirectoryHandle('Roccia MCP');
+    const workspace=await parent.getDirectoryHandle('Roccia MCP');
+    const names=[];
+    for await(const [key,handle] of workspace.entries()) if(handle.kind==='directory') names.push(key);
+    if(JSON.stringify(names)!=='["Roccia Audio"]') throw Error('Unexpected root directories: '+names);
+    for(const f of ['Roccia MCP.html','AGENTS.md','CLAUDE.md','LEGGIMI.md','roccia.json']) await workspace.getFileHandle(f);
+    const root=await workspace.getDirectoryHandle('Roccia Audio');
     const engine=await root.getDirectoryHandle('motore');
     for(const dir of ['progetti','suoni-miei','.studio']) await root.getDirectoryHandle(dir);
     for(const f of ['Roccia MCP.html','AGENTS.md','CLAUDE.md','LEGGIMI.md']) await root.getFileHandle(f);

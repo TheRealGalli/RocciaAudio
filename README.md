@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="docs/roccia-mcp-v7.svg" alt="Roccia MCP: make beats, songs, film and game music and sound design with your AI" width="100%">
-</p>
+# Roccia Audio · 0.15.0
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache%202.0-2bb24c?style=for-the-badge" alt="License: Apache 2.0"></a>
@@ -20,25 +18,16 @@
   <a href="CREDITS.md"><b>Credits</b></a>
 </p>
 
-```text
-██████╗  ██████╗  ██████╗ ██████╗██╗ █████╗
-██╔══██╗██╔═══██╗██╔════╝██╔════╝██║██╔══██╗
-██████╔╝██║   ██║██║     ██║     ██║███████║
-██╔══██╗██║   ██║██║     ██║     ██║██╔══██║
-██║  ██║╚██████╔╝╚██████╗╚██████╗██║██║  ██║
-╚═╝  ╚═╝ ╚═════╝  ╚═════╝ ╚═════╝╚═╝╚═╝  ╚═╝
-▁▂▃▅▇█▇▅▃▂▁▂▄▆█▆▄▂▁▃▅▇▅▃▁▂▃▅▇█▇▅▃▂▁▂▄▆█▆▄▂▁▃
- M C P  ·  music by code, made with your AI
-```
-
-# Roccia MCP · 0.14.0
-
 **Your AI plays the instruments. You can change every note.**
 
-Text-to-music generators turn a prompt into finished audio. Roccia MCP works the other way round: your AI writes the
-score, and an engine on your computer plays it with recorded instruments and synths, then mixes and masters it.
+Roccia Audio is the music engine and Studio editor for [Roccia MCP](https://rocciamcp.com/).
+Claude or another MCP client writes a score you can edit. Your computer plays it with sampled
+instruments and synthesizers, mixes the tracks and masters the version you choose.
 
-The song is a file you can read:
+**[Try Studio](https://rocciamcp.com/)** · **[Download Roccia MCP with Audio](https://rocciamcp.com/Roccia%20MCP.zip)** ·
+[Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.0/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
+
+For example, this line places two claps in the score.
 
 ```json
 {"id": "clap", "bus": "drums", "sound": "clap", "parts": [{"hits": [[2, 4, 1.0], [2, 12, 1.0]]}]}
@@ -46,7 +35,14 @@ The song is a file you can read:
 
 Change `12` to `13` and that clap lands one sixteenth later. The rest of the arrangement stays where it was.
 
-**[New in 0.14.0](CHANGELOG.md)** · Check the dry sound, compare exact choices in the same mix and
+**[New in 0.15.0](CHANGELOG.md)** · Filter seven [vocal chains](skill/roccia-music/references/vocals.md)
+by role, from lead to ad-lib. Check a quiet phrase before cutting its backing and catch silent channels
+or stereo cancellation. The [Audio starter](docs/install.md) works on its own or inside Roccia MCP.
+
+<details>
+<summary>Explore earlier releases</summary>
+
+**[0.14.0](CHANGELOG.md)** · Check the dry sound, compare exact choices in the same mix and
 locate the moment a part might cover the hook. [Listening in context](skill/roccia-music/references/listening.md)
 
 **[0.13.0](CHANGELOG.md)** · Choose a [vocal mix](docs/vocal-production.md) and optional pitch correction
@@ -58,7 +54,7 @@ song, with playback levels matched. Keep your takes, notes and groove. Select th
 [Compare sounds](#compare-sounds-in-your-song) · [Timing and motion](skill/roccia-music/references/av-controls.md)
 
 **[V11](docs/v11.md)** · Describe the beat with your voice. Talk, hum a line, do the drums with your mouth.
-Roccia MCP reads the words, the notes and the rhythm on your computer and writes a first loop you can edit.
+Roccia Audio reads the words, the notes and the rhythm on your computer and writes a first loop you can edit.
 
 **[V10](docs/v10.md)** · Try Studio without a folder. Shape a recorded vocal with seven editable chains,
 including a local synth vocoder. Compare alternatives on the same phrase. Inspect mix issues, audition a
@@ -79,26 +75,39 @@ resolve them in display order with `studio_rows`. Open **Demo** for a hands-on t
 Design cinematic sounds with `cinematic_sound` and play them from your own library or Constellation.
 After updating the engine, restart your MCP client and reload the editor.
 
+</details>
+
 **[Vibe Producer](docs/studio.md)** is the browser DAW for your local studio. Ask your connected assistant to
 compose a first draft. Open it from the project list, audition sounds on the actual melody, shape the waveform
 and record vocals. Keep the changes yourself or ask the assistant to revise them in a new version.
 
-**[Download Roccia MCP](https://rocciamcp.com/Roccia%20MCP.zip)** ·
 **[Connect your AI](docs/install.md#fresh-roccia-mcp-installation)** ·
-**[Open Vibe Producer](https://rocciamcp.com/)** · [Listen to Supercastle](https://rocciamcp.com/?demo=1#supercastle)
+[Listen to Supercastle](https://rocciamcp.com/?demo=1#supercastle)
 
 On desktop, select **Demo** to open an eight-bar project in Studio. Move at your own pace with **Avanti** and **Indietro**. You can try the real controls while the guide feeds prearranged AI edits into a temporary project. Closing the tour discards its changes.
 
 On mobile, scroll through four arrangements of Supercastle. The planet responds to the music, which loops in this section and fades when you leave it. Tap the planet to enable audio if your browser requires a gesture, or to pause and resume.
 
-On desktop, **Scarica MCP** prepares a **Roccia MCP** folder in the location you authorize.
-Choose Desktop, or extract the ZIP there once. Open **Roccia MCP.html** or the website in Chrome or Edge.
-Choose **Apri cartella** and select **Roccia MCP**, the parent of `motore/`.
-The interface and 48 indexed starter sounds are included. Use **Come funziona → Copia istruzioni di installazione** and paste the instructions into a file-enabled
-MCP client to finish Python setup, install the full library and connect the client. Your songs and takes stay local.
-[Guida rapida in italiano](docs/primi-passi.md)
-You can also run `roccia-mcp studio` after installation or call `guide(topic="studio")` through MCP. Choose the same folder
-in both places. A chat needs explicit access to the project files and an MCP connection to write music.
+With the [Roccia MCP portal](https://github.com/TheRealGalli/roccia-mcp), open the main folder
+in your chat. **Roccia Audio** keeps its own songs, recordings, library and Studio state inside it.
+
+```text
+Roccia MCP/
+└── Roccia Audio/
+    ├── Roccia MCP.html
+    ├── motore/
+    ├── progetti/
+    ├── suoni-miei/
+    └── .studio/
+```
+
+Open the HTML file in **Roccia Audio** or visit the website in Chrome or Edge. Choose **Open folder**
+and select **Roccia MCP** or **Roccia Audio**. If your existing **Roccia MCP** folder contains `motore/` directly,
+keep using it in place. The interface and starter library open before the full installation.
+For setup, copy the instructions under **How it works** into a chat with access to local files,
+a terminal and MCP. Confirm that `guide(topic="studio")` points to the same folder you opened.
+The Python package, command and MCP server keep their existing name, `roccia-mcp`.
+After installation, you can also run `roccia-mcp studio`.
 Without a running monitor, copy the project prompt from the app into the connected chat.
 See the [installation guide](docs/install.md) for client setup and [the sound controls](docs/sound.md)
 for how processing works.
@@ -124,12 +133,14 @@ The total varies with the installed packs and rendered presets. See [sound credi
 
 ## Start in one sentence
 
-Open Claude (or any AI app that supports MCP), paste this link and say what you want:
+Send this to Claude or another MCP assistant with file and terminal access.
 
-> **https://github.com/TheRealGalli/roccia-mcp: reuse my Roccia MCP folder or create it on my Desktop if missing. Follow AGENTS.md to finish setup inside motore, verify the client and compose my first beat in progetti.**
+> Install Roccia Audio from https://github.com/TheRealGalli/RocciaAudio following its AGENTS.md.
+> Reuse my existing Audio folder. For a fresh install, use Roccia MCP/Roccia Audio on my Desktop.
+> Verify the client and Studio see the same projects, then compose my first beat.
 
-Use an assistant with access to local files and a terminal. The complete setup takes about 8 GB including
-the plugins, sounds and listening models. After installation, try one of these prompts.
+The complete setup takes about 8 GB including the plugins, sounds and listening models.
+After installation, try one of these prompts.
 
 - *"Make me a hard techno beat at 130 BPM with a screaming lead."*
 - *"A sad piano and strings song for the end credits of my short film."*
@@ -171,7 +182,9 @@ For repeated instructions, `project_commands` can save your preferences locally 
 To check timing without rendering, use `studio_av_score` with `action="preview"` and `controls="score"`.
 Use `track_signals` for separate impulses from individual written parts and `controls="mix"` for
 measurements from an existing, matching master. [The timing guide](skill/roccia-music/references/av-controls.md)
-covers the optional local exchange. The video engine is separate and is not included in this package.
+explains how to share a saved version’s timing with Roccia Vision. Vision is a private,
+separately installed module for authorised users working through an AI client such as Claude.
+Audio runs independently. This download contains no Vision files.
 
 ## Find a synth by sound
 
@@ -210,8 +223,8 @@ Pass the latter to `synth_render` as `recipe` to play a melody from MIDI or a li
 
 ## What your AI gets
 
-This is not a text-to-music model that guesses a waveform. It is a **music production toolkit for an AI**: a method,
-an engine and a sound library, so the AI works like a producer and every decision can be heard, explained and changed.
+Roccia Audio gives your AI a production method, an engine and a sound library. You can listen to each
+decision in context and change it in the score.
 
 - **A real method and reasoning.** A skill that teaches the AI how producers work: study the genre or a reference,
   cast the sounds, write the arrangement section by section, render, **measure**, fix, deliver. Genre guides with
@@ -293,7 +306,7 @@ an engine and a sound library, so the AI works like a producer and every decisio
 
 ## Example
 
-> **You:** https://github.com/TheRealGalli/roccia-mcp: install this and make me a beat
+> **You** · Install [Roccia Audio](https://github.com/TheRealGalli/RocciaAudio) and make me a beat.
 >
 > **AI:** Installed and connected. I make finished tracks through code: beats, songs, film and game music, sound
 > design. You choose the genre, the theme and the main sound; I do the sounds, the arrangement, the mix and the
@@ -325,7 +338,7 @@ Your music is made on your computer.
 - **Free plugins included.** The synth recipes and the tape, console and density colour of the mix use five free,
   open-source plugins by other authors: Surge XT, Dexed, Odin2, CHOW Tape Model (GPL-3) and Airwindows Consolidated
   (MIT). They come with the package, with Surge XT's patches and Dexed's cartridges: one file made for your computer
-  (macOS, Windows x64 or Linux x64), downloaded with the rest and unpacked into Roccia MCP's own folder. No
+  (macOS, Windows x64 or Linux x64), downloaded with the rest and unpacked into the Audio data folder. No
   installers, no clicks, no admin password. They are their authors' own builds, unchanged, with their licences and
   complete source code on the [plugins release](https://github.com/TheRealGalli/roccia-mcp/releases/tag/plugins-v1).
   OTT and TDR Nova are free but closed source, so they are not included and nothing needs them: the mix uses our own
@@ -335,7 +348,7 @@ Your music is made on your computer.
 
 If you are an AI installing this for a user, read [AGENTS.md](AGENTS.md) (short). Manual and per-client install:
 [docs/install.md](docs/install.md). Arrangement format: [docs/arrangement-format.md](docs/arrangement-format.md).
-Sound pack format: [docs/sound-pack.md](docs/sound-pack.md).
+See the [sound pack format](docs/sound-pack.md) and [package and site build instructions](docs/pages.md).
 
 ## Credits and thanks
 

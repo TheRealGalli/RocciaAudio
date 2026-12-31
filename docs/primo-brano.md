@@ -2,7 +2,7 @@
 
 Vuoi fare una prova? Su computer seleziona **Demo** in alto. La guida apre un progetto di esempio in una sessione separata. Puoi uscire con **Esc** e tornare al punto di partenza.
 
-1. Seleziona **Apri cartella** e scegli la cartella Roccia MCP che contiene `motore`, `progetti` e `suoni-miei`. Se parti da zero, scegli **Scarica MCP**. Se il browser scarica uno ZIP, estrailo sulla Scrivania e apri la cartella estratta in Chrome o Edge sul computer.
+1. Seleziona **Apri cartella** e scegli **Roccia MCP** o la sottocartella **Roccia Audio**. Se hai già `motore/` direttamente dentro Roccia MCP, continua a usare quella cartella. Se parti da zero, scegli **Scarica MCP**. Se il browser scarica uno ZIP, estrailo sulla Scrivania e apri la cartella estratta in Chrome o Edge sul computer.
 2. Per configurare il motore apri **Come funziona → Copia istruzioni di installazione**. Incolla il testo in una chat che possa usare file, terminale e MCP sul computer.
 3. Chiedi il primo brano nella chat. Per partire da un esempio, usa le frecce sotto la corona e fai clic sulla frase per copiare la richiesta completa. Se il browser blocca gli appunti, copia il testo dalla finestra che si apre.
 4. Appena l’AI crea il primo progetto nella cartella collegata, appare **I tuoi progetti**. Puoi aprire il brano mentre arrivano le note. Se vedi solo **Cartella collegata**, verifica che Studio e l’AI lavorino nella stessa cartella.

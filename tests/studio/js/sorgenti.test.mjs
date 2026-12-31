@@ -36,7 +36,7 @@ test('Studio only resumes a connected project and always links to MCP',()=>{
     assert.match(prompt,/sounds_search.*studio_constellation.*search.*studio_variations.*audition_bars/);
     assert.match(prompt,/Solo per un brano nuovo.*project_new.*stesso project_dir.*patch.title/);
     assert.ok(prompt.includes(idea.genre) && prompt.includes(idea.bpm+" BPM"));
-    assert.match(prompt,/roccia-mcp\/tree\/main.*AGENTS\.md.*Conserva progetti.*Node\.js 22\.12.*studio_constellation.*studio_montage/);
+    assert.match(prompt,/RocciaAudio.*Roccia MCP\/Roccia Audio\/motore\/.*AGENTS\.md.*Conserva progetti.*Node\.js 22\.12.*studio_constellation.*studio_montage/);
     assert.match(prompt,/prima di scaricare.*motore.*titolo.*project_new.*v1.json.*notes.mid/);
   }
   page.hide();

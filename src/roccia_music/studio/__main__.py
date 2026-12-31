@@ -12,7 +12,7 @@ from .server import cli_main
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="python -m roccia_music.studio", description="Roccia MCP (local server)")
-    p.add_argument("--folder", help="the studio folder (default: the saved one, else ~/Desktop/Roccia MCP)")
+    p.add_argument("--folder", help="Audio folder or its Roccia MCP parent (default: saved folder or ~/Desktop/Roccia MCP/Roccia Audio)")
     p.add_argument("--port", type=int, default=DEFAULT_PORT, help="first port to try (the next free one if busy)")
     p.add_argument("--no-open", action="store_true", help="do not open the browser")
     p.add_argument("-v", "--verbose", action="store_true", help="log every request on stderr")

@@ -1,9 +1,11 @@
-# Claude: read AGENTS.md
+# Claude and Roccia Audio
 
-This repository is the Roccia MCP (make music through code). If the user asked you to install it or to make a
-beat, song, film/game cue or sound effect: follow [AGENTS.md](AGENTS.md) (install, register, first use), then the skill
-`skill/roccia-music/SKILL.md` (also served by the `guide` tool). Speak the user's language.
+Roccia Audio is the audio module of Roccia MCP. For installation, updates or music production, follow
+[AGENTS.md](AGENTS.md) first, then [the production skill](skill/roccia-music/SKILL.md) or the `guide` tool.
+Speak the user’s language. Reuse the Audio folder that contains `motore/`. In a new shared workspace this
+is `Roccia MCP/Roccia Audio/`. Earlier installations may use `Roccia MCP/` directly. Keep the existing
+`roccia-mcp` server ID and confirm that Studio and Claude point to the same Audio folder.
 
-Working on the code itself: Python package in `src/roccia_music/` (one folder per work package, contracts in
-`docs/BUILD-PLAN.md`), tests with `pytest -m "not heavy and not plugins and not pack and not network"`, heavy renders
-inside `roccia_music.lock.heavy_job`. Never print to stdout inside the package (it is the MCP channel).
+The Python package lives in `src/roccia_music/`. Run light tests with
+`pytest -m "not heavy and not plugins and not pack and not network"`. Use
+`roccia_music.lock.heavy_job` for heavy renders. Reserve stdout for the MCP protocol.

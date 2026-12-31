@@ -4,7 +4,8 @@
     <config_dir>/studio-run.json   {"port", "key", "pid", "folder", "started", "avviato_da"}   the running server
 
 <config_dir> is core.paths.config_dir(), or ROCCIA_STUDIO_CONFIG_DIR (tests use it). The folder is, in order:
-ROCCIA_STUDIO_DIR, the folder saved in studio.json, ~/Desktop/Roccia MCP (not "configured" yet).
+ROCCIA_STUDIO_DIR, the folder saved in studio.json, or Desktop/Roccia MCP/Roccia Audio.
+Both a module and its parent work. Legacy standalone folders stay in place.
 """
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ import os
 import tempfile
 from pathlib import Path
 from typing import Any
+
+from ..core.errors import RocciaError
 
 ENV_CONFIG = "ROCCIA_STUDIO_CONFIG_DIR"
 ENV_FOLDER = "ROCCIA_STUDIO_DIR"
@@ -39,8 +42,53 @@ def config_path() -> Path:
     return config_dir() / "studio.json"
 
 
+def _studio_data(path: Path) -> bool:
+    return any((path / name).exists() for name in ("motore", "progetti", "suoni-miei", ".studio"))
+
+
+def _audio_module(path: Path) -> bool:
+    engine = path / "motore"
+    if not engine.exists() and not (path.parent / "roccia.json").exists():
+        # A standalone Studio created by an installed wheel has no editable engine.
+        return all((path / name).is_dir() for name in ("progetti", "suoni-miei", ".studio"))
+    return all((path / name).is_file() for name in (
+        "motore/src/roccia_music/server.py", "motore/pyproject.toml", ".studio/locale",
+    ))
+
+
+def audio_folder(path: str | os.PathLike) -> Path:
+    """Resolve the actual Studio root without creating, moving or merging any folders."""
+    root = Path(os.path.abspath(os.path.expanduser(path)))
+    if root.name in ("Roccia Vision", "MCP Vision", "motore"):
+        raise RocciaError("Select the Audio folder containing motore/ or its Roccia MCP parent.")
+    if root.name == "Roccia Audio" and root.exists() and not _audio_module(root):
+        raise RocciaError("Incomplete Roccia Audio module. Repair the installation before opening Studio.")
+    module = root / "Roccia Audio"
+    if module.is_symlink():
+        raise RocciaError("Select the Audio folder directly to use a linked module.")
+    if module.exists():
+        if _studio_data(root):
+            # The portal's explicit legacy selection pins both paths to the old engine.
+            if (root / "motore/src/roccia_music/server.py").is_file() and all(
+                os.environ.get(k) and Path(os.environ[k]).expanduser().resolve() == root.resolve()
+                for k in (ENV_FOLDER, "ROCCIA_MUSIC_DIR")
+            ):
+                return root
+            raise RocciaError("Both this folder and Roccia Audio contain Studio data. Select the intended Audio module directly.")
+        if _audio_module(module):
+            return module
+        raise RocciaError("Incomplete Roccia Audio module. Repair the installation before opening Studio.")
+    if not _studio_data(root) and ((root / "roccia.json").exists() or (root / "Roccia Vision").is_dir()):
+        raise RocciaError("This workspace has no Roccia Audio module. Install Audio or select an existing Studio folder.")
+    return root
+
+
 def default_folder() -> Path:
-    return Path.home() / "Desktop" / "Roccia MCP"
+    base = Path.home() / "Desktop" / "Roccia MCP"
+    root = audio_folder(base)
+    if root == base and not _studio_data(root):
+        return root / "Roccia Audio"
+    return root
 
 
 def default_port() -> int:
@@ -78,11 +126,11 @@ def folder() -> tuple[Path, bool]:
     """(studio folder, configured). Not configured = the default, nobody chose it yet."""
     env = os.environ.get(ENV_FOLDER)
     if env:
-        return Path(os.path.abspath(os.path.expanduser(env))), True
+        return audio_folder(env), True
     c = read_json(config_path(), {})
     f = c.get("folder") if isinstance(c, dict) else None
     if isinstance(f, str) and f.strip():
-        return Path(os.path.abspath(os.path.expanduser(f))), True
+        return audio_folder(f), True
     return default_folder(), False
 
 

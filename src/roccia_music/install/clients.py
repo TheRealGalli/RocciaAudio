@@ -23,7 +23,7 @@ from ..core import paths
 from ..core.errors import RocciaError
 
 SERVER_NAME = "roccia-mcp"
-REPO_URL = "https://github.com/TheRealGalli/roccia-mcp"
+REPO_URL = "https://github.com/TheRealGalli/RocciaAudio"
 CLIENTS = ("claude-code", "claude-desktop", "cursor", "vscode", "windsurf", "codex")
 
 
@@ -90,17 +90,29 @@ def _json_change(path: Path, client: str, cmd: list[str]) -> tuple[str, str]:
         raise RocciaError(f"{path} is not valid JSON ({e})", hint="fix or move that file, then try again") from None
     if not isinstance(data, dict):
         raise RocciaError(f"{path}: unexpected content (not a JSON object)")
-    data.setdefault(key, {})[SERVER_NAME] = _entry(client, cmd)
+    servers = data.setdefault(key, {})
+    if not isinstance(servers, dict):
+        raise RocciaError(f"{path}: expected an object for {key}")
+    existing = servers.get(SERVER_NAME, {})
+    if not isinstance(existing, dict) or "url" in existing or existing.get("type", "stdio") != "stdio":
+        raise RocciaError(f"{path}: review the existing {SERVER_NAME} connection before switching to local stdio")
+    # Keep explicit workspace paths, timeouts, disabled tools and other client settings.
+    servers[SERVER_NAME] = {**existing, **_entry(client, cmd)}
     return old, json.dumps(data, indent=2, ensure_ascii=False) + "\n"
 
 
 def _toml_change(path: Path, cmd: list[str]) -> tuple[str, str]:
     old = path.read_text(encoding="utf-8") if path.exists() else ""
-    block = f"[mcp_servers.{SERVER_NAME}]\ncommand = {json.dumps(cmd[0])}\nargs = {json.dumps(cmd[1:])}\n"
-    pat = re.compile(rf"^\[mcp_servers\.{re.escape(SERVER_NAME)}\]\n(?:(?!\[).*\n?)*", re.M)
-    new = pat.sub(block, old) if pat.search(old) else (old + ("\n" if old and not old.endswith("\n") else "") +
-                                                       ("\n" if old.strip() else "") + block)
-    return old, new
+    header = f"[mcp_servers.{SERVER_NAME}]"
+    block = f"{header}\ncommand = {json.dumps(cmd[0])}\nargs = {json.dumps(cmd[1:])}\n"
+    # Edit only the two lines we generate. Never discard unknown settings or a
+    # nested environment table. A custom/multiline command needs manual review.
+    match = re.search(rf"^{re.escape(header)}\ncommand = [^\n]+\nargs = \[[^\n]*\](?:\n|$)", old, re.M)
+    if match:
+        return old, old[:match.start()] + block + old[match.end():]
+    if re.search(rf"^\s*\[\s*mcp_servers\s*\.\s*['\"]?{re.escape(SERVER_NAME)}['\"]?\s*[\].]", old, re.M):
+        raise RocciaError(f"{path}: custom {SERVER_NAME} settings found. Review the existing command and args.")
+    return old, old + ("\n" if old and not old.endswith("\n") else "") + ("\n" if old.strip() else "") + block
 
 
 def skill_target(scope: str = "user", project_dir: str | None = None) -> Path:
@@ -130,13 +142,17 @@ def register(client: str, scope: str = "user", dry_run: bool = True, mode: str =
             return out
         if not cc:
             raise RocciaError("the `claude` CLI is not on PATH", hint="run the command shown in 'command' from the Claude Code terminal")
-        subprocess.run([cc, "mcp", "remove", "--scope", scope, SERVER_NAME], capture_output=True, text=True)  # idempotent
-        r = subprocess.run([cc, *argv[1:]], capture_output=True, text=True)
+        # Never remove a user's existing entry before a possibly failing add.
+        r = subprocess.run([cc, *argv[1:]], capture_output=True, text=True, cwd=project_dir)
         if r.returncode != 0:
             raise RocciaError(f"claude mcp add failed: {r.stderr.strip() or r.stdout.strip()}")
         out["output"] = r.stdout.strip()
         if install_skill:
-            out["skill"]["installed"] = str(_copy_skill(skill_target(scope, project_dir)))
+            target = skill_target(scope, project_dir)
+            if target.exists() or target.is_symlink():
+                out["skill"]["preserved"] = str(target)
+            else:
+                out["skill"]["installed"] = str(_copy_skill(target))
         out["message"] = "Registered. Restart Claude Code (or run /mcp) so it starts the server."
         return out
 
@@ -162,7 +178,5 @@ def _copy_skill(dest: Path) -> Path:
     src = paths.skill_dir()
     if not (src / "SKILL.md").exists():
         raise RocciaError(f"skill folder not found at {src}")
-    if dest.exists():
-        shutil.rmtree(dest)
     shutil.copytree(src, dest)
     return dest

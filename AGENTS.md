@@ -1,4 +1,4 @@
-# For AI agents: install and use Roccia MCP
+# Roccia Audio installation and production for AI agents
 
 The user gave you this repository so you can make music for them. Do the setup yourself, briefly, in the user's
 language. Ask only where marked **(ask)**.
@@ -9,10 +9,18 @@ Pass its language tag to `project_new(language=...)`. Preserve supplied names, e
 
 ## Identify the shared folder first
 
-The product and the single workspace folder are named **Roccia MCP**. The domain rocciamcp.com is the website.
-Use the workspace the user opened or already configured. On a fresh machine use the actual Desktop location,
-normally `~/Desktop/Roccia MCP`. Check for a downloaded folder or ZIP before fetching anything.
-The parent of `motore/` is the workspace. Never create an extra project root inside it.
+Roccia Audio is the audio module of [Roccia MCP](https://rocciamcp.com). Use the installation the
+user opened or already configured. Look for an existing download or ZIP before fetching anything.
+The **Audio folder** is the parent of `motore/`. Resolve every path below from that folder.
+
+- Shared workspace — `Roccia MCP/Roccia Audio/motore/`. Read the common instructions in the parent first.
+- Audio only — `Roccia Audio/motore/`. Use the module in place, including a custom path.
+- Earlier installation — `Roccia MCP/motore/`. Keep its layout and data in place.
+- If both layouts exist or the configured client disagrees with the open folder, identify the two
+  paths and confirm the intended one before writing **(ask)**. Never merge libraries or projects.
+  Inspect incomplete installations before resuming them. Never clone over existing files.
+- On a fresh machine, use the actual Desktop location, normally `~/Desktop/Roccia MCP/Roccia Audio`.
+  Create only Audio. Vision is private, separate and unnecessary for music production.
 
 - `motore/` contains this repository, its Python environment, packs and library index.
 - `progetti/<slug>/` contains one song. Keep project.json, arrangements, compose, parts, renders and export there.
@@ -25,16 +33,19 @@ The parent of `motore/` is the workspace. Never create an extra project root ins
 1. Check what is present. The site package includes sources, the offline interface and an indexed starter library.
    This allows browsing before the client is connected. Full installation requires about 8 GB total, including the
    plugins, packs and listening models. Explain the missing downloads and ask once **(ask)** if not already authorized.
-2. With the site package, enter the existing `motore/` and verify `pyproject.toml`. Never clone over it.
-   With only a GitHub link, create the workspace and its `progetti/`, `suoni-miei/` and `.studio/` directories first.
-   Clone `https://github.com/TheRealGalli/roccia-mcp` into the empty `motore/` or put the contents of the GitHub
-   source archive there. For new installations ensure `.studio/locale` exists as an empty file in the workspace.
+2. With either starter package, enter the existing `motore/` and verify `pyproject.toml`. Never clone over it.
+   With only a GitHub link, create the Audio folder and its `progetti/`, `suoni-miei/` and `.studio/` directories first.
+   Clone `https://github.com/TheRealGalli/RocciaAudio` into the empty `motore/` or put the contents of the GitHub
+   source archive there. For new installations ensure `.studio/locale` exists as an empty file in the Audio folder.
+   On a new source install, copy `motore/docs/workspace.md` to `AGENTS.md` and `CLAUDE.md`, and
+   `motore/docs/primi-passi.md` to `LEGGIMI.md`, inside the Audio folder. Never replace existing instructions.
 3. Check Python 3.10–3.13 and Node.js 22.12+. Reuse a working `.venv` or `venv`. Otherwise run
    `python3 -m venv .venv` (Windows `py -3.12 -m venv .venv`) in motore. Use its Python for all commands below,
    normally `.venv/bin/python` or `.venv\Scripts\python.exe` on Windows. Run `python -m pip install -e .`.
 4. Run `python -m roccia_music install`, then `python -m roccia_music install --apply` for missing items.
    Run `python -m roccia_music doctor`, then `python scripts/loops_html.py ..` to refresh the index and offline page.
-5. Check the current client before registering. Preview `python -m roccia_music setup <client>` then use
+5. Keep the existing server ID `roccia-mcp` and Python module `roccia_music`. Check for a working
+   registration first. For a missing connection, preview `python -m roccia_music setup <client>` then use
    `--apply` after approval **(ask)**. Supported clients include claude-code, claude-desktop, cursor, vscode,
    windsurf and codex. Reload if necessary. Verify `studio_live`, `studio_rows`, `studio_constellation`,
    `studio_montage`, `cinematic_sound` and `song_context` in the connected client. Check the workspace reported by
@@ -42,10 +53,21 @@ The parent of `motore/` is the workspace. Never create an extra project root ins
 
 ## Update an existing installation
 
-When the user requests an update, pull with `git pull --ff-only origin main` from a clean Git clone on main.
-For a packaged or locally edited engine, compare it with current main and back it up before merging changes.
+Check the remote and current branch inside `motore/` before updating. For a clean clone of
+`TheRealGalli/RocciaAudio` on main, use `git pull --ff-only origin main` on request.
+Older clones may point at `TheRealGalli/roccia-mcp`, which hosts the portal. Do not pull portal code
+into an audio engine or switch the remote and merge unrelated histories. For an older clone, packaged
+copy or locally edited engine, back it up and compare with the selected Audio release in a separate
+directory. Preserve local changes, dependencies and data when applying reviewed differences.
 Never reset the workspace, unpack over user files or replace the environment, projects or library.
 Follow steps 3–5 above to refresh and verify. See [client and operating system instructions](docs/install.md).
+
+## Coordinating with Vision
+
+Preview timing with `studio_av_score(action="preview")` on the chosen song and saved version.
+Use `guide(topic="av-controls")` for the exchange. Only export to an existing authorised Vision project
+on request. Keep project IDs, the exact version, timing hash and AV revision with the handoff.
+Treat timing maps as private project data. Never assume another chat shares the current selection.
 
 ## Vibe Producer V11
 

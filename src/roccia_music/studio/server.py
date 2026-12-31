@@ -27,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+from ..core.errors import RocciaError
 from . import config
 from . import folder as F
 from .api import WEB_DIR, ApiError, FileReply, Studio, content_type
@@ -361,9 +362,15 @@ def cli_main(folder: str | None = None, port: int = config.DEFAULT_PORT, open_br
     def say(msg: str) -> None:
         print(msg, file=sys.stderr, flush=True)
 
+    try:
+        if folder:
+            folder = str(config.audio_folder(folder))
+    except RocciaError as e:
+        say(str(e))
+        return 1
     running = find_running()
     if running:
-        if folder and os.path.abspath(os.path.expanduser(folder)) != running.get("folder"):
+        if folder and folder != running.get("folder"):
             say(f"Roccia MCP is already running (pid {running['pid']}) on another folder: {running.get('folder')}. "
                 "Stop it (Ctrl-C in its terminal) to open a different folder.")
         say(f"Roccia MCP is already running: {running['url']}")
@@ -372,7 +379,7 @@ def cli_main(folder: str | None = None, port: int = config.DEFAULT_PORT, open_br
         return 0
     try:
         srv = make_server(folder, port, avviato_da="cli")
-    except OSError as e:
+    except (OSError, RocciaError) as e:
         say(f"Roccia MCP could not start: {e}")
         return 1
     if port and srv.port != port:

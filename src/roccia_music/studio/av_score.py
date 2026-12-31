@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ..core.errors import RocciaError
 from ..engine import arrangement
+from .config import audio_folder
 from .master_files import _digest
 from .multiverse import _project, _require
 
@@ -362,6 +363,38 @@ def _unchanged(path, expected, limit):
              "AV inputs changed or the revision chain is incomplete. Verify the score before replying.")
 
 
+def _vision_home(music: Path) -> Path:
+    """Resolve the AV destination for this workspace. Only explicit overrides may point elsewhere."""
+    home = os.environ.get("VISIONS_HOME")
+    if home:
+        return Path(home).expanduser().resolve()
+    engine = os.environ.get("ROCCIA_VISION_DIR")
+    if engine:
+        return (Path(engine).expanduser() / "projects").resolve()
+
+    workspace = os.environ.get("ROCCIA_MUSIC_DIR") or os.environ.get("ROCCIA_STUDIO_DIR")
+    package = Path(__file__).resolve().parents[3]
+    # A wheel or uvx install need not live in the workspace. Use the actual project
+    # location rather than the client's working directory or an unrelated Desktop.
+    owner = next((p.parent for p in music.parents if p.name == "progetti"
+                  and (p.parent / "motore/src/roccia_music/server.py").is_file()), None)
+    if workspace:
+        root = audio_folder(workspace).resolve()
+        _require(owner is None or root == owner, "Audio folder conflict. Select the intended project or set VISIONS_HOME.")
+    elif owner:
+        root = owner
+    elif package.name == "motore":
+        root = package.parent
+    else:
+        raise RocciaError("Set VISIONS_HOME to your Vision projects folder")
+
+    candidates = (root.parent / "Roccia Vision", root.parent / "MCP Vision", root / "MCP Vision")
+    engines = {p.resolve() for p in candidates if (p / "mcp/server.js").is_file()}
+    _require(engines, "Set VISIONS_HOME to your Vision projects folder")
+    _require(len(engines) == 1, "Multiple Vision engines found. Set VISIONS_HOME to the intended projects folder.")
+    return (engines.pop() / "projects").resolve()
+
+
 def _run(project_dir, version, vision_project="", action="read", name="main", actor="", expected_revision=None,
          request_id="", decision="", message="", controls=None, signals=None, track_signals=None,
          bars=None, hit_groups=None):
@@ -385,18 +418,7 @@ def _run(project_dir, version, vision_project="", action="read", name="main", ac
             out["window"] = _window(timing, bars, hit_groups)
         return out
     _identifier(name)
-    home = os.environ.get("VISIONS_HOME")
-    if not home:
-        workspace = os.environ.get("ROCCIA_MUSIC_DIR")
-        package = Path(__file__).resolve().parents[3]
-        engine = os.environ.get("ROCCIA_VISION_DIR")
-        if not engine and (workspace or package.name == "motore"):
-            root = Path(workspace).expanduser().resolve() if workspace else package.parent
-            candidates = (root.parent / "Roccia Vision", root.parent / "MCP Vision", root / "MCP Vision")
-            engine = next((p for p in candidates if (p / "mcp/server.js").is_file()), None)
-        _require(engine, "Set VISIONS_HOME to your Vision projects folder")
-        home = Path(engine).expanduser() / "projects"
-    vision = _dir(Path(home).expanduser().resolve(), _identifier(vision_project))
+    vision = _dir(_vision_home(music), _identifier(vision_project))
     _require(vision != music and music not in vision.parents and vision not in music.parents,
              "Keep Vision and Music projects separate")
     assets = _dir(vision, "assets")

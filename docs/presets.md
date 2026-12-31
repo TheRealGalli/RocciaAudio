@@ -70,11 +70,12 @@ and verification. Keep this folder outside version control. The default pack
 location makes the bank discoverable by MCP's `sounds_search(kind="preset")`.
 Restart an already running MCP client if it cached the previous library.
 
-## Existing standalone Roccia MCP folder
+## Existing Studio folder
 
 Use the same plugin and pack roots as the standalone app. The following
 example assumes its `motore` environment already exists. Run it from the
-source checkout and set `STUDIO` to that local folder. The last command
+source checkout and set `STUDIO` to the folder containing `motore/`, usually
+`Roccia MCP/Roccia Audio/` or `Roccia MCP/` on older installations. The last command
 rebuilds the browser catalogue and standalone HTML in place.
 
 ```sh

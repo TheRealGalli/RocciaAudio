@@ -24,7 +24,7 @@ from typing import Any
 from ..core.errors import RocciaError
 from . import folder as F
 from . import library
-from .config import read_json, save_folder
+from .config import audio_folder, read_json, save_folder
 from .jobs import JobQueue
 
 log = logging.getLogger("roccia_music.studio")
@@ -83,7 +83,7 @@ def _int(v: Any, default: int, lo: int, hi: int) -> int:
 
 class Studio:
     def __init__(self, folder: str | os.PathLike, configured: bool, avviato_da: str = "cli"):
-        self.root = Path(os.path.abspath(os.path.expanduser(str(folder))))
+        self.root = audio_folder(folder)
         self.configured = bool(configured)
         self.avviato_da = avviato_da
         self.projects = F.ProjectCache()
@@ -218,7 +218,7 @@ class Studio:
             raise ApiError(404, "Brano non trovato", self.scrub(p)) from None
 
     def set_folder(self, path: Path, configured: bool = True) -> None:
-        self.root = Path(os.path.abspath(str(path)))
+        self.root = audio_folder(path)
         self.configured = configured
         self.projects.invalidate()
         if self.on_folder_change:
@@ -266,7 +266,10 @@ class Studio:
         else:
             raise ApiError(400, "azione deve essere 'crea' o 'usa'")
         try:
+            target = audio_folder(target)
             F.create_layout(target)
+        except RocciaError as e:
+            raise ApiError(409, str(e)) from None
         except OSError as e:
             raise ApiError(400, "Non riesco a creare la cartella", self.scrub(e)) from None
         try:

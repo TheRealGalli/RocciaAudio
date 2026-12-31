@@ -9,13 +9,21 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from unicodedata import normalize
 
+if __package__:
+    from .build_download import NAME, SOURCE_PATHS
+else:
+    from build_download import NAME, SOURCE_PATHS
+
 ROOT = Path(__file__).resolve().parents[1]
 PRIVATE = {".studio", "projects", "progetti", "suoni-miei", "archivio", "renders", "arrangements", "node_modules"}
 MEDIA = {".wav", ".flac", ".mp3", ".aac", ".aiff", ".aif", ".m4a", ".ogg", ".mp4", ".mov", ".rvp",
          ".glb", ".obj", ".blend", ".gltf", ".fbx", ".midi", ".mid", ".sqlite", ".zip", ".tgz"}
-STARTER = "Roccia MCP/"
+WORKSPACE = "Roccia MCP/"
+AUDIO = f"{NAME}/"
 EMPTY = {"progetti/", "suoni-miei/", ".studio/", ".studio/locale", "motore/"}
-ROOT_FILES = {"AGENTS.md", "CLAUDE.md", "LEGGIMI.md", "Roccia MCP.html", "motore/libreria.json"}
+ENTRY_FILES = {"AGENTS.md", "CLAUDE.md", "LEGGIMI.md", "Roccia MCP.html"}
+ROOT_FILES = ENTRY_FILES | {"motore/libreria.json"}
+PORTAL = {WORKSPACE + name for name in ENTRY_FILES | {"roccia.json"}}
 
 
 def refused(name: str, *, site=False) -> bool:
@@ -44,11 +52,29 @@ def check_git(names):
     print(f"Git · {len(names)} files checked")
 
 
+def starter_root(names):
+    """Recognize the combined workspace, standalone Audio and legacy starter, in that order."""
+    for root in (WORKSPACE + AUDIO, AUDIO, WORKSPACE):
+        if any(name.startswith(root) for name in names):
+            return root
+    return None
+
+
 def check_archive(archive, label, tracked):
     """Validate before extraction. Only the download ZIP can have an empty workspace."""
     entries = archive.infolist()
-    starter = label.endswith(".zip") and any(item.filename.startswith(STARTER) for item in entries)
-    site = label.endswith(".zip") and not starter
+    names = set(archive.namelist())
+    is_zip = label.lower().endswith(".zip")
+    starter = starter_root(names) if is_zip else None
+    site = is_zip and not starter
+    portal = PORTAL if starter == WORKSPACE + AUDIO else set()
+    if starter:
+        sources = {path for path in tracked if path.partition("/")[0] in SOURCE_PATHS}
+        required = {starter + name for name in EMPTY | ROOT_FILES} | portal
+        if starter != WORKSPACE:
+            required.update(starter + "motore/" + path for path in sources)
+        if missing := required - names:
+            raise SystemExit(f"Incomplete starter layout in {label}: {sorted(missing)[:5]}")
     seen = set()
     for item in entries:
         name = item.orig_filename
@@ -60,16 +86,18 @@ def check_archive(archive, label, tracked):
             raise SystemExit(f"Unsafe archive entry in {label}: {name!r}")
         seen.add(key)
         if starter:
-            if not name.startswith(STARTER):
+            if name in portal:
+                continue
+            if not name.startswith(starter):
                 raise SystemExit(f"Unexpected download root: {name!r}")
-            name = name.removeprefix(STARTER)
+            name = name.removeprefix(starter)
             if name in EMPTY:
                 if item.file_size:
                     raise SystemExit(f"Non-empty workspace entry: {name!r}")
                 continue
             if name in ROOT_FILES:
                 continue
-            if not name.startswith("motore/") or name.removeprefix("motore/") not in tracked:
+            if not name.startswith("motore/") or name.removeprefix("motore/") not in sources:
                 raise SystemExit(f"Unexpected download file: {name!r}")
             name = name.removeprefix("motore/")
         if refused(name, site=site):
@@ -78,8 +106,6 @@ def check_archive(archive, label, tracked):
             source = name if starter else ("src/roccia_music/studio/web/" if site else "src/") + name
             if source not in tracked or archive.read(item) != (ROOT / source).read_bytes():
                 raise SystemExit(f"Untracked or altered media in {label}: {name!r}")
-    if starter and not {STARTER + name for name in EMPTY | ROOT_FILES}.issubset(archive.namelist()):
-        raise SystemExit(f"Incomplete starter layout in {label}")
     print(f"{label} · {len(entries)} files checked")
 
 

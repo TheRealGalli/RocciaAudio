@@ -1,8 +1,10 @@
-# Installing Roccia MCP
+# Installing Roccia Audio
 
 The short version for AIs is [AGENTS.md](../AGENTS.md). This page has the details for every client and OS.
 
-Roccia MCP is one package and nothing in it is optional. A complete installation is about 8 GB:
+Roccia Audio powers music production in [Roccia MCP](https://rocciamcp.com/). It works independently
+of Roccia Vision, which remains a separate private module for authorised AI clients.
+The browser demo works without installation. A full Audio installation uses about 8 GB.
 
 | part | size | how it arrives |
 |---|---|---|
@@ -19,30 +21,61 @@ processors (Windows or Linux on ARM) everything else works and the synth recipes
 
 ### Fresh Roccia MCP installation
 
-**From the website.** In Chrome or Edge on desktop select **Scarica MCP** and authorize the Desktop or an empty
-folder named **Roccia MCP**. If the browser restricts that directory, [download the ZIP](https://rocciamcp.com/Roccia%20MCP.zip)
-and extract it on the Desktop. Open the **Roccia MCP** folder that directly contains `motore/pyproject.toml`.
-The package includes the browser interface, starter index and agent instructions. Do not clone a second copy.
-Open [rocciamcp.com](https://rocciamcp.com/) or `Roccia MCP.html` and choose **Apri cartella**.
-Select **Roccia MCP** itself. Copy the AI instructions into a client with file and terminal access.
+Use one of these paths. The **Audio folder** is always the folder immediately above `motore/`.
 
-**From GitHub only.** If the workspace is missing, use these additional steps first. Substitute the actual Desktop location if redirected.
-The GitHub source archive is a repository snapshot. Place its contents inside `motore/` instead of running the clone command.
+| Starting point | Audio folder | What to do |
+|---|---|---|
+| [Roccia MCP website](https://rocciamcp.com/) | `Roccia MCP/Roccia Audio/` | Choose **Download MCP** in a desktop browser or extract [Roccia MCP.zip](https://rocciamcp.com/Roccia%20MCP.zip) once in an empty location. |
+| Standalone [RocciaAudio.zip](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.0/RocciaAudio.zip) from [Audio releases](https://github.com/TheRealGalli/RocciaAudio/releases) | `Roccia Audio/` | Extract once in an empty location. To add Audio to a fresh portal, extract inside `Roccia MCP/` only if no audio installation is present. |
+| Existing installation | The folder already containing `motore/`, often `Roccia MCP/` | Leave all files in place. See [updates](#updates-and-existing-installations). |
+| Source only | For a new workspace use `Roccia MCP/Roccia Audio/` | Follow the source steps below. |
+
+The two starter ZIPs include the browser interface, indexed starter library and AI instructions.
+Open `Roccia MCP.html` **inside Audio** or [the website](https://rocciamcp.com/) in Chrome or Edge.
+Choose **Open folder** and select the Audio folder or its shared Roccia MCP parent. A shared workspace also has a file called
+`Roccia MCP.html` at the top level, which opens the portal. Give your chat access to the main folder
+to coordinate modules, or just Audio to work on music. In either case, verify the Audio path in Studio.
+
+For assisted setup, paste the instructions from **How it works** into Claude or another MCP client
+with access to local files and a terminal. The browser does not configure the AI client by itself.
+For manual setup, skip the source steps if you already have a starter package.
+
+### From source only
+
+The [Audio source repository](https://github.com/TheRealGalli/RocciaAudio) contains the contents
+of `motore/`. The [portal repository](https://github.com/TheRealGalli/roccia-mcp) manages the shared
+workspace. For a fresh install with no existing folder, run this in a macOS or Linux shell.
+Adapt the Desktop location if needed. If using the GitHub source ZIP, place its extracted contents
+directly in `motore/` in place of the clone step.
 
 ```bash
-studio="$HOME/Desktop/Roccia MCP"
-mkdir -p "$studio/progetti" "$studio/suoni-miei" "$studio/.studio"
-touch "$studio/.studio/locale"
-git clone https://github.com/TheRealGalli/roccia-mcp "$studio/motore"
+(
+  set -e
+  base="$HOME/Desktop/Roccia MCP"
+  studio="$base/Roccia Audio"
+  if [ -e "$base/motore" ] || [ -e "$base/progetti" ] || [ -e "$base/suoni-miei" ] || [ -e "$base/.studio" ] || [ -e "$studio" ]; then
+    echo "Existing Audio folder. Check the installation before continuing."
+    exit 1
+  fi
+  mkdir -p "$studio/progetti" "$studio/suoni-miei" "$studio/.studio"
+  touch "$studio/.studio/locale"
+  git clone https://github.com/TheRealGalli/RocciaAudio "$studio/motore"
+)
 ```
 
-**Finish setup.** For an existing installation reuse its paths and Python environment. For a fresh install,
-run these commands from the workspace. On Windows, use `py -3.12 -m venv .venv` and `.venv\Scripts\python.exe`.
-The full sound library and platform-specific dependencies are installed here. A working browser alone cannot confirm
-that the client is connected.
+On Windows, create the same folders. In PowerShell, create the empty marker with
+`New-Item -ItemType File -Path ".studio/locale"` from the Audio folder and run
+`git clone https://github.com/TheRealGalli/RocciaAudio motore` there.
+
+### Finish setup
+
+For a fresh installation, open a terminal **inside the Audio folder**. Check that
+`motore/pyproject.toml` exists before continuing. Use Python 3.10–3.13. On Windows,
+use `py -3.12 -m venv .venv` and replace `.venv/bin/python` with `.venv\Scripts\python.exe`.
+Review the download list from `install` before running `install --apply`.
 
 ```bash
-cd "$HOME/Desktop/Roccia MCP/motore"
+cd motore
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
 .venv/bin/python -m roccia_music install
@@ -51,26 +84,44 @@ python3 -m venv .venv
 .venv/bin/python scripts/loops_html.py ..
 ```
 
-Continue with client registration below. Check `guide(topic="studio")` for the shared folder and `studio_rows` for track references.
-Use `progetti/` for songs, `suoni-miei/` for original sounds and `.studio/` for browser state.
-To update a packaged copy, follow [AGENTS.md](../AGENTS.md#update-an-existing-installation) and preserve local edits.
-The installer resumes missing downloads. Keep existing projects and recordings in place.
+The last command rebuilds the Audio interface and index in the parent of `motore/`.
+For a new source checkout only, copy `docs/workspace.md` to `../AGENTS.md` and `../CLAUDE.md`
+and `docs/primi-passi.md` to `../LEGGIMI.md` if these files are missing. Preserve existing instructions.
+Continue with [client registration](#2-register-the-server-with-your-ai-client). Check
+`guide(topic="studio")` for the same Audio folder and `studio_rows` for track references.
+Use `progetti/` for songs, `suoni-miei/` for personal sounds and `.studio/` for browser state.
+
+### Updates and existing installations
+
+1. Locate the existing Audio folder and its environment, including `venv/` on older machines.
+   If both `motore/` and `Roccia Audio/motore/` exist, choose which installation to use first.
+   Check the configured client, browser selection and project list. Keep custom paths.
+2. Back up your work. In a Git checkout, check `git remote -v`, `git status` and `git branch --show-current`.
+   Only a clean `TheRealGalli/RocciaAudio` clone on main should pull Audio updates from that main branch.
+   Earlier clones may still point to the portal. Pulling portal changes into `motore/` can replace the engine.
+   Compare a separate Audio release with your installation following [AGENTS.md](../AGENTS.md#update-an-existing-installation).
+3. Preserve projects, takes, personal samples, packs, customisations and client settings.
+   Never extract a new starter over an existing workspace. For incomplete setups, inspect the existing
+   files and resume missing dependencies with the existing Python. Recheck `doctor`, rebuild the index
+   and reload the client after updating the engine.
 
 ### Separate CLI use with uv / uvx (no clone)
 
 ```bash
-uvx --from git+https://github.com/TheRealGalli/roccia-mcp roccia-mcp      # starts the server over stdio
-uvx --from git+https://github.com/TheRealGalli/roccia-mcp roccia-mcp doctor
+uvx --from git+https://github.com/TheRealGalli/RocciaAudio roccia-mcp      # starts the server over stdio
+uvx --from git+https://github.com/TheRealGalli/RocciaAudio roccia-mcp doctor
 ```
 
-From a local checkout: `uvx --from . roccia-mcp`. The `setup` command below accepts `--uvx` to register this
-form instead of the venv's Python.
+For a local checkout use `uvx --from . roccia-mcp`. The `setup` command below accepts `--uvx`.
+A standalone CLI process may use a different data directory. For an existing folder installation,
+use its own Python and check the paths reported by `doctor` before downloading anything.
 
 ## 2. Register the server with your AI client
 
-The server command is `<absolute path to the venv python> -m roccia_music` (or the uvx command above). The built-in
-helper shows the exact change first (dry run) and writes it only with `--apply`; existing config files are backed up
-(`.bak`) and other servers in them are kept:
+The Python distribution, CLI and audio server ID remain `roccia-mcp`. The server command is
+`<absolute path to the venv python> -m roccia_music` (or the uvx command above). Check existing
+registrations before adding one. Keep other servers and any custom settings. From `motore/`,
+preview the change first. Run the second command only after reviewing the preview.
 
 ```bash
 .venv/bin/python -m roccia_music setup claude-code            # preview
@@ -134,6 +185,20 @@ use `job_start(tool="render", arguments={...})` and poll `job_status(job_id, wai
 
 ## 5. Environment variables
 
+For an editable installation under `motore/`, the empty marker `.studio/locale` in the Audio
+folder lets the engine find its workspace, library and caches when launched from another directory.
+Keep explicit client paths. When needed, set per-process absolute paths in the MCP client.
+
+| Variable | Target |
+|---|---|
+| `ROCCIA_STUDIO_DIR` | The Audio folder that contains `motore/` and `progetti/` |
+| `ROCCIA_MUSIC_DIR` | The same Audio folder for the local AV exchange |
+| `ROCCIA_VISION_DIR` | An existing, authorised Vision module, typically `Roccia MCP/Roccia Vision/` |
+| `VISIONS_HOME` | The existing Vision projects directory, usually `Roccia Vision/projects/` |
+
+Only set Vision paths if using Vision. Keep songs and scenes in separate project folders.
+For timing previews, read [Timing and motion](../skill/roccia-music/references/av-controls.md).
+
 To select particular executables, set `ROCCIA_NODE` and/or `ROCCIA_FFMPEG` in the environment of the
 MCP server. Use absolute paths to the actual programs, including the `.exe` extension on Windows.
 A path can contain spaces. Leave out command flags and surrounding quotes in the variable value.
@@ -150,7 +215,9 @@ are unpacked), `ROCCIA_MUSIC_VST3` (extra plugin folder, searched first), `ROCCI
 ## 6. Uninstall
 
 Remove the client entry (`claude mcp remove roccia-mcp`, or delete the `roccia-mcp` entry from the config file),
-then back up your music. The engine lives in `motore/`. Keep the parent **Roccia MCP** folder, `progetti/`, `suoni-miei/` and `.studio/` to preserve your work. Check `doctor` for additional installed data before removing any files.
+then back up your music. The engine lives in `motore/`. Keep the parent Audio folder,
+`progetti/`, `suoni-miei/`, `.studio/`, the shared workspace and any other modules.
+Check `doctor` for installed data and custom paths before removing any files.
 
 ## 7. Development
 

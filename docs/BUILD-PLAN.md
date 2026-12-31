@@ -1,4 +1,7 @@
-# Roccia MCP: build plan
+# Original Roccia MCP build plan
+
+Historical design notes for the audio engine. See [Roccia Audio](../README.md) for current features,
+[installation](install.md) for the workspace and [packaging](pages.md) for release instructions.
 
 Status: skeleton in place (server starts, 28 tools registered and listed over stdio, core implemented, all other
 functions are stubs that raise `NotImplementedYet`). This document is the contract between the builders. If a
@@ -134,8 +137,8 @@ Possible later tools (not in v0.1): `jobs` (background renders with status polli
   licence, redistributable, music_use, author, source_url, credit, description, clap` + FTS5 table.
 - Multisampled instruments are SFZ files inside the pack (generated for name-mapped libraries); `instruments/catalog.json`
   points to them.
-- Release manifest asset `roccia-sounds.json`: packs with parts (url, sha256, size). Default URL in `sounds/pack.py`
-  (`https://github.com/TheRealGalli/roccia-mcp/releases/download/sounds-v<N>/roccia-sounds.json`).
+- Release manifest asset `roccia-sounds.json`: packs with parts (url, sha256, size). See the pinned manifest
+  in `sounds/pack.py` and [sound pack guide](sound-pack.md) for existing and future releases.
 - Cache: `platformdirs.user_data_dir("roccia-music")/packs/<name>-v<N>/`, downloads in `.../downloads/` (resumable,
   sha256-verified, zip-slip-safe extraction, disk check: needs ~2.2x the pack size free).
 - Starter set in git: `src/roccia_music/sounds/starter/` (<= 50 MB, CC0/ours only) with its own `index.sqlite`, so the
@@ -302,7 +305,7 @@ or earlier on `install/` + README draft only.
 
 ## 9. Open points / risks
 
-- GitHub address: https://github.com/TheRealGalli/roccia-mcp (set in `pyproject.toml`, `server.py`, `sounds/pack.py`).
+- The source now lives at https://github.com/TheRealGalli/RocciaAudio. Existing sound releases keep their original URLs.
 - Sounds we made ourselves: CC0 proposed, to be confirmed by the owner before the first pack release.
 - Dexed: which cartridges ship with the official installer must be verified; otherwise DX recipes use voices we author.
 - Free IRs: synthetic IRs first; OpenAIR-style CC BY IRs only after per-file licence check.

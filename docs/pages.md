@@ -1,40 +1,58 @@
-# Publishing Roccia MCP
+# Packaging Roccia Audio for Roccia MCP
 
-Use main for the source and gh-pages at the repository root for [rocciamcp.com](https://rocciamcp.com).
-Prepare the bundle with Node.js 22.12+ in `scripts/showcase` using `npm ci` and `npm run build`.
-Commit both generated browser modules with their sources. Start the release from a clean checkout with
-the Python dependencies installed. No user's workspace or full sound library is required.
+[The Audio repository](https://github.com/TheRealGalli/RocciaAudio) owns the Python engine, Studio,
+starter sounds and standalone Audio ZIP. [The portal](https://github.com/TheRealGalli/roccia-mcp)
+assembles the shared ZIP and hosts [rocciamcp.com](https://rocciamcp.com/) on its `gh-pages` branch.
+Build the two packages from identified revisions. Keep the existing download URL for the shared ZIP.
+
+## 1. Build the Audio module
+
+Start from a clean Audio checkout with the Python dependencies installed. For changes to the showcase,
+use Node.js 22.12+ in `scripts/showcase` and run `npm ci` followed by `npm run build`. Commit both
+generated browser modules with their sources before building the starter. The ZIP builder takes
+its input from Git HEAD and generates the starter index in an isolated folder.
 
 ```sh
-git fetch origin gh-pages
-git worktree add --detach ../roccia-pages FETCH_HEAD
-python scripts/build_download.py "../roccia-pages/Roccia MCP.zip"
+git status --short
+git rev-parse HEAD
 mkdir -p build
-python scripts/loops_html.py build --html-only --site
-python - <<'PY'
-from pathlib import Path
-from zipfile import ZipFile
-dest = Path('../roccia-pages')
-with ZipFile('build/rocciamcp.com.zip') as archive:
-    for name in archive.namelist():
-        file = dest / (name + '.txt' if name in ('LICENSE', 'NOTICE') else name)
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_bytes(archive.read(name))
-PY
-export SHOWCASE_ROOT="$(cd ../roccia-pages && pwd)"
+python3 scripts/build_download.py "build/RocciaAudio.zip"
+python3 scripts/loops_html.py build --html-only --site
+python3 scripts/check_release.py "build/RocciaAudio.zip" build/rocciamcp.com.zip
+```
+
+`RocciaAudio.zip` contains one top-level folder named `Roccia Audio/`. Check the starter library,
+`Roccia MCP.html` and AI instructions after extraction. Keep the exact validated ZIP for the
+Audio release and portal assembly. Record its version, source revision, size and SHA-256 digest.
+`rocciamcp.com.zip` contains the browser assets for the site. The separate `scripts/build_pages.py`
+utility makes a single HTML file for offline checks.
+
+## 2. Assemble and check the portal
+
+Follow the [portal build instructions](https://github.com/TheRealGalli/roccia-mcp#readme) to assemble
+`Roccia MCP.zip` from the reviewed Audio archive. The shared ZIP includes the common entry files and
+`Roccia MCP/Roccia Audio/`. Vision stays private. Never include a user installation, personal
+recordings, projects, timing maps, local indexes or private modules in the public build.
+
+Point `SHOWCASE_ROOT` at a **staged portal site** containing the browser assets and shared ZIP.
+Preserve `CNAME`, `.nojekyll`, licences and notices. From the same Audio checkout, check the
+composed package and run the browser tests with Playwright and Chrome or a local Chromium executable
+in `CHROME_PATH`.
+
+```sh
+export SHOWCASE_ROOT="$(cd ../roccia-mcp-pages && pwd)"
+python3 scripts/check_release.py "$SHOWCASE_ROOT/Roccia MCP.zip"
 node tests/studio/browser/download.cjs
 node tests/studio/browser/demo-tour.cjs
 node tests/studio/browser/showcase.cjs
-git -C ../roccia-pages status --short
+git -C "$SHOWCASE_ROOT" status --short
 ```
 
-Browser checks use Playwright and
-Chrome or a local Chromium executable in CHROME_PATH. Preserve CNAME, .nojekyll and the notices.
-Review the changed assets before committing and pushing HEAD to gh-pages. Never publish an installed engine,
-projects, personal recordings or a user's library index. The ZIP builder takes only public files from the Git
-tree and generates its own index in an isolated folder. The ZIP and browser assets must be deployed together. Run the tests after publication with SHOWCASE_ROOT unset for the live download check.
+Review all changed files before publishing. Release the Audio package and update the portal catalogue
+with its verified details. Deploy browser assets and the shared ZIP together on the portal branch.
+After deployment, unset `SHOWCASE_ROOT` for a live download check.
 
-The live desktop site can request a destination and unpack the ZIP there. It never writes over a populated
-folder. Other browsers can download the ZIP directly. Local HTML uses the ZIP link. Opening a prepared
-folder gives access to the interface and starter contents. Verify the client connection and complete library
-separately with doctor. The alternative scripts/build_pages.py produces a single HTML for offline checks.
+The desktop site can request a destination and unpack the ZIP there. An existing installation
+must stay intact. Other browsers can download the ZIP for manual extraction into an empty location.
+A working browser and starter index do not establish that the full library and client are connected.
+Verify those separately with `doctor` and `guide(topic="studio")` in the client.

@@ -47,8 +47,10 @@ from . import index
 
 log = logging.getLogger("roccia_music.sounds")
 
-REPO = "TheRealGalli/roccia-mcp"
-DEFAULT_MANIFEST_URL = f"https://github.com/{REPO}/releases/latest/download/roccia-sounds.json"
+# Last published sound catalog, including the plugin entries. Pin the tag so later
+# portal or engine releases cannot accidentally replace the library. Switch this
+# URL only when the replacement catalog has been verified on RocciaAudio.
+DEFAULT_MANIFEST_URL = "https://github.com/TheRealGalli/roccia-mcp/releases/download/sounds-v2/roccia-sounds.json"
 DISK_FACTOR = 2.2          # parts + joined zip + unpacked files must fit at the same time (we delete as we go)
 CHUNK = 1 << 20
 USER_AGENT = "roccia-mcp"

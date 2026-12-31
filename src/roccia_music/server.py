@@ -25,17 +25,16 @@ from mcp.server.mcpserver.exceptions import ToolError
 from . import __version__
 from .core.errors import RocciaError
 from .core.toolkit import tool_failure
+from .install.clients import REPO_URL
 from .tool_briefs import BRIEFS, LANGUAGE_RULE, PRODUCTION_RULE, PROJECT_RULE
 
-REPO_URL = "https://github.com/TheRealGalli/roccia-mcp"
-
 INSTRUCTIONS = (
-    "Roccia MCP makes music through code. " + LANGUAGE_RULE + "\n"
+    "Roccia Audio makes music through Roccia MCP. " + LANGUAGE_RULE + "\n"
     "Start with guide(topic='session') and doctor. "
     "Use guide(topic='tasks') for goals or task:cast, task:dense, task:mix etc. directly. "
     "Read tool:<name> only for needed details. Reuse unchanged evidence. Never claim listening from measurements alone.\n"
-    "Reuse the configured workspace. Default to Desktop/Roccia MCP with motore/, progetti/, suoni-miei/ and .studio/. "
-    "Never nest workspaces. " + PROJECT_RULE + "\n"
+    "Reuse the configured Audio folder containing motore/, progetti/, suoni-miei/ and .studio/. "
+    "New default: Desktop/Roccia MCP/Roccia Audio. Keep older single-folder installs in place. " + PROJECT_RULE + "\n"
     "Check studio_requests. Use guide(topic='studio') for details. Prefer the requested song and base over the Studio selection. "
     "If still ambiguous, ask before writing. Check studio_live(action='status'). Resume only a matching "
     "draft with its revision. Otherwise preserve any active draft. Start fresh with expected_revision=0 and the chosen "
@@ -267,7 +266,7 @@ def _register_jobs(reg: _Registrar) -> Jobs:
 
 
 def build_server() -> MCPServer:
-    server = RocciaServer(name="roccia-mcp", title="Roccia MCP", instructions=INSTRUCTIONS, version=__version__,
+    server = RocciaServer(name="roccia-mcp", title="Roccia Audio", instructions=INSTRUCTIONS, version=__version__,
                           website_url=REPO_URL)
     reg = _Registrar(server)
     for pkg in PACKAGES:
@@ -308,7 +307,8 @@ def main(argv: list[str] | None = None) -> None:
                                         "installer plan, never installed from the CLI)")
     pl.add_argument("names", nargs="*")
     st = sub.add_parser("studio", help="open Roccia MCP, the browser interface (a local server on 127.0.0.1)")
-    st.add_argument("--folder", help="Roccia MCP folder (default: saved folder or ~/Desktop/Roccia MCP)")
+    st.add_argument("--folder", help="Roccia Audio folder or its Roccia MCP parent "
+                    "(default: saved folder or ~/Desktop/Roccia MCP/Roccia Audio)")
     st.add_argument("--port", type=int, default=8765, help="first port to try (the next free one if busy)")
     st.add_argument("--no-open", action="store_true", help="do not open the browser")
     a = p.parse_args(argv)

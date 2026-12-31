@@ -1,10 +1,12 @@
 """Use small in-memory archives to check the public distribution boundaries."""
 import io
+import json
 import stat
 from zipfile import ZipFile, ZipInfo
 
 import pytest
 
+from scripts import build_download
 from scripts import check_release as release
 
 
@@ -17,11 +19,64 @@ def verify(entries, tracked=(), label="site.zip"):
         release.check_archive(archive, label, set(tracked))
 
 
-def starter():
-    return {f"Roccia MCP/{name}": b"" for name in (
+def starter(root="Roccia MCP/"):
+    return {root + name: b"" for name in (
         ".studio/", ".studio/locale", "progetti/", "suoni-miei/", "motore/", "AGENTS.md", "CLAUDE.md", "LEGGIMI.md",
         "Roccia MCP.html", "motore/libreria.json",
     )}
+
+
+def workspace():
+    portal = {f"Roccia MCP/{name}": b"" for name in ("AGENTS.md", "CLAUDE.md", "LEGGIMI.md", "Roccia MCP.html", "roccia.json")}
+    return {**portal, **starter("Roccia MCP/Roccia Audio/")}
+
+
+def test_standalone_build_from_small_git_snapshot(tmp_path, monkeypatch):
+    sample = "src/roccia_music/sounds/starter/files/test.flac"
+    index = {"suoni": [{"file": "motore/" + sample, "ref": "starter:test"}]}
+    snapshot = io.BytesIO()
+    files = {sample: b"fixture", "docs/workspace.md": b"agents", "docs/primi-passi.md": b"start", "scripts/loops_html.py": b""}
+    with ZipFile(snapshot, "w") as archive:
+        for path, body in files.items():
+            archive.writestr(path, body)
+
+    def generate(_command, *, cwd, env, check):
+        assert "ROCCIA_STUDIO_DIR" not in env
+        (cwd / "libreria.json").write_text(json.dumps(index))
+        (cwd.parent / "Roccia MCP.html").write_text("studio")
+
+    monkeypatch.setenv("ROCCIA_STUDIO_DIR", "private")
+    monkeypatch.setattr(build_download.subprocess, "check_output", lambda *args, **kwargs: snapshot.getvalue())
+    monkeypatch.setattr(build_download.subprocess, "run", generate)
+    dest = tmp_path / "Roccia Audio.zip"
+    build_download.build(dest)
+    with ZipFile(dest) as archive:
+        assert set(archive.namelist()) == set(starter("Roccia Audio/")) | {"Roccia Audio/motore/" + path for path in files}
+        assert archive.read("Roccia Audio/Roccia MCP.html") == b"studio"
+        assert json.loads(archive.read("Roccia Audio/motore/libreria.json")) == index
+
+
+@pytest.mark.parametrize("entries", [starter("Roccia Audio/"), workspace()])
+def test_module_layout_must_be_complete_and_unmixed(entries):
+    verify(entries)
+    for path in entries:
+        with pytest.raises(SystemExit):
+            verify({name: body for name, body in entries.items() if name != path})
+    for path in ("Roccia MCP/Roccia Vision/engine/a.js", "Roccia MCP/motore/", "Roccia MCP/extra.txt",
+                 "Roccia Audio/", "Roccia MCP/Roccia Audio/", "outside.txt"):
+        with pytest.raises(SystemExit):
+            verify({**entries, path: b""})
+
+
+@pytest.mark.parametrize(("root", "entries"), [("Roccia Audio/", starter("Roccia Audio/")), ("Roccia MCP/Roccia Audio/", workspace())])
+def test_preserve_module_boundaries_and_require_all_published_sources(root, entries):
+    path = "src/roccia_music/server.py"
+    with pytest.raises(SystemExit, match="Incomplete starter"):
+        verify(entries, [path])
+    verify({**entries, root + "motore/" + path: b"source"}, [path, "tests/test_file.py"])
+    for name in (".studio/locale", "suoni-miei/notes.md", "progetti/demo.json", "motore/tests/test_file.py", "motore/secrets.md"):
+        with pytest.raises(SystemExit):
+            verify({**entries, root + name: b"private"}, ["tests/test_file.py"])
 
 
 def test_starter_requires_empty_workspace_and_recognized_inputs():
@@ -44,6 +99,8 @@ def test_demo_matches_git_media_in_every_package(monkeypatch, tmp_path):
     (tmp_path / path).write_bytes(b"fixture")
     for name, label, other in (
         (demo, "site.zip", {}), (module, "pkg.whl", {}), (f"Roccia MCP/motore/{path}", "bundle.zip", starter()),
+        (f"Roccia Audio/motore/{path}", "module.zip", starter("Roccia Audio/")),
+        (f"Roccia MCP/Roccia Audio/motore/{path}", "bundle.zip", workspace()),
     ):
         verify({**other, name: b"fixture"}, [path], label)
         with pytest.raises(SystemExit):

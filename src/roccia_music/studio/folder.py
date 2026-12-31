@@ -25,6 +25,7 @@ from .config import read_json, write_json_atomic
 
 LAYOUT = ("progetti", "suoni-miei", ".studio")
 SKIP_DIRS = {".studio", "interfaccia", "node_modules"}
+MODULES = {"Roccia Audio", "Roccia Vision", "MCP Vision"}
 MAX_DEPTH = 4
 AUDIO_EXTS = (".wav", ".flac", ".mp3", ".ogg", ".aif", ".aiff")
 REQ_SCHEMA = "roccia.studio.requests/1"
@@ -244,6 +245,8 @@ def scan_projects(root: Path, max_depth: int = MAX_DEPTH) -> list[Path]:
     out: list[Path] = []
 
     def walk(d: str, depth: int) -> None:
+        if depth == 1 and os.path.basename(d) in MODULES:
+            return
         if depth == 1 and os.path.basename(d) == "motore" and os.path.isdir(os.path.join(d, "src", "roccia_music")):
             return
         if depth > 0 and os.path.isfile(os.path.join(d, "project.json")):
@@ -298,6 +301,8 @@ class ProjectCache:
 def project_dir(root: Path, p: Any) -> Path:
     """Project path from the browser -> its folder. Raises PathError / FileNotFoundError."""
     d = safe_path(root, p)
+    if d != root and d.relative_to(root).parts[0] in MODULES:
+        raise PathError("apri un progetto nella cartella Audio selezionata")
     if not (d / "project.json").is_file():
         raise FileNotFoundError(str(p))
     return d
