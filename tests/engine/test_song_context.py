@@ -50,6 +50,76 @@ def test_timed_mcp_result(score, monkeypatch):
     assert r["warnings"] and not r["mix_cues"]
 
 
+def test_context_keeps_one_sided_words_and_warns_on_local_cancellation(tmp_path, monkeypatch):
+    seen = []
+
+    class Stub:
+        def transcribe(self, audio, **opts):
+            seen.append(audio.copy())
+            return [], NS(language="it", language_probability=.9)
+
+    monkeypatch.setattr(sc, "_model", lambda name: Stub())
+    (tmp_path / "project.json").write_text("{}")
+    path = tmp_path / "arrangements/v1.json"
+    path.parent.mkdir()
+    track = dict(id="lead", bus="voce", stem="voice.wav", parts=[{"from": 0, "to": 1}])
+    path.write_text(json.dumps(dict(schema=sc.A.SCHEMA, bpm=120, bars=1, tracks=[track], sounds={},
+                                    sections={"a": [0, .15], "b": [.15, .3]})))
+    t = np.arange(9600) / sc.SR
+    tone = .12 * np.cos(2 * np.pi * 1800 * t)
+    silence = np.zeros_like(tone)
+    for left, right, expected, warn in (
+        (tone, np.where(t < .3, tone, -tone), tone, True),
+        (tone, -.82 * tone, tone, True), (-.82 * tone, tone, tone, True),
+        (tone * .00125, silence, tone * .00125, False), (silence, tone * .00125, tone * .00125, False),
+        (tone, tone * .5, tone * .75, False),
+    ):
+        sf.write(tmp_path / "voice.wav", np.column_stack((left, right)), sc.SR, subtype="FLOAT")
+        result = sc.song_context(path, bars=[0, .3])
+        assert len(seen) == 1
+        np.testing.assert_allclose(seen.pop(), expected, atol=1e-7)
+        first, second = result["voices"]["lead"]["dry_cues"]
+        assert first["rms_dbfs"] == second["rms_dbfs"] > -100
+        assert sum("mono cancellation" in w for w in result["warnings"]) == int(warn)
+
+
+def test_channel_recovery_keeps_partial_tail_and_silence():
+    x = np.arange(1, 912, dtype=np.float32) / 1000
+    data = np.column_stack((x, x))
+    data[800:, 1] *= -1
+    mono = data.mean(axis=1)
+    assert sc._recover_channels(data, mono, sc.SR)
+    np.testing.assert_array_equal(mono, x)
+    assert not sc._recover_channels(np.zeros_like(data), np.zeros_like(mono), sc.SR)
+
+
+@pytest.mark.parametrize("tail", [800, 111, 1])
+def test_continuous_channel_changes_do_not_create_spikes(tail):
+    t = (np.arange(800 + tail) - 800) / sc.SR
+    x = .2 * np.cos(2 * np.pi * 100 * t)
+    ramp = np.tanh(150 * t)
+    for y in (-x * (1 + .07 * ramp), -x * (.8 + .08 * ramp), -x * (.8 - .08 * ramp), x * np.maximum(0, ramp)):
+        data = np.column_stack((x, y)).astype("float32")
+        original = data.copy()
+        outputs = []
+        for channels in (data, data[:, ::-1]):
+            mono = channels.mean(axis=1)
+            sc._recover_channels(channels, mono, sc.SR)
+            outputs.append(mono)
+            assert abs(mono[800] - mono[799]) < .001
+            assert np.max(np.abs(np.diff(mono))) <= np.max(np.abs(np.diff(channels, axis=0))) + 1e-6
+        np.testing.assert_array_equal(outputs[0], outputs[1])
+        np.testing.assert_array_equal(data, original)
+
+
+def test_recovery_preserves_natural_fade_into_silence():
+    x = np.r_[np.linspace(.1, 0, 800, dtype="float32"), np.zeros(800, dtype="float32")]
+    data = np.column_stack((x, x * 0))
+    mono = data.mean(axis=1)
+    assert not sc._recover_channels(data, mono, sc.SR)
+    np.testing.assert_array_equal(mono, x)
+
+
 def test_silence_and_section_change(score, monkeypatch):
     monkeypatch.setattr(sc, "_model", lambda *_: pytest.fail("No download for silence"))
     r = sc.song_context(score, bars=[0, 1])

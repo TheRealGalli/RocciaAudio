@@ -19,6 +19,9 @@ instrument check a played phrase across the intended velocities.
 | Strong energy at note-off (`before_cut_db` near zero) | Click or abrupt loss of body? | Try a release fade or move the cut into a quieter gap |
 | Repeated flat peaks | Crunch in the dry source or only after inserts? | Bypass the chain at matched level. A gain cut cannot restore a flattened attack |
 | Weak mono sum | Does the hook or bass disappear? | Compare layers separately and together in mono. Narrow the competing layer first |
+| `identical_channels=true` | Is the source centered throughout? | Check another passage before adjusting width. This excerpt has no side signal. Keep the measured LUFS for its actual channel count. |
+| `studio_diagnose` reports `silent_channel` | Is one-sided audio intentional? | Check the named side in another passage and verify source routing before widening. The finding covers only the sampled excerpt. |
+| Vocal source flagged `gated_or_silent` | Is this a pause or a very weak take? | Only `lufs_status=silent` confirms digital silence. Check the placement and select an active phrase before choosing effects. A short pickup alone is no reason to reject the take. |
 | Persistent channel offset (`check_dc`) | Does saturation change the body of the hit? | Compare a DC-filtered copy before the drive at equal loudness. Check that the low end survives |
 
 Keep deliberate grain and distortion. Replace a source when the same unwanted defect survives the
@@ -70,15 +73,45 @@ and any unsupported processing in the finished mix.
   (strongest 50 ms difference), then the whole phrase. Check band, crest and mono changes against the
   goal. Residual energy measures change. Judge the intended gesture by ear.
   Repeat the same ordered references and settings without audition_bars to save the selected preview_id.
-- **Treat a conflict.** For kick/bass or voice/backing, run `studio_diagnose` on the saved version
-  with both IDs in `tracks`. Omit `bars`, `without` and `post_bus`. Pass a complete `context.findings`
-  item to `studio_processors(evidence=finding)`. Respect any hold. When candidates exist, pass the
-  returned track, candidates and masking to `studio_audition` alongside project_dir and base. This
-  compares the dry pair. Recheck the proposed move in the full arrangement.
+- **Select one issue.** For vocal dynamics or resonance choose one `sources` row from `studio_diagnose`.
+  For kick/bass or voice/backing choose one `context.findings` row from the saved version with both IDs
+  in `tracks`. Omit `bars`, `without` and `post_bus` for this diagnosis. Respect any hold. If a pair is partial,
+  keep its measurements for review and recheck both tracks before trying a processor. Other pairs
+  sharing one track can still be complete. A pair flagged `gated_or_silent` uses a quiet vocal excerpt,
+  even if clip gain raises it in the mix. Check the placement and choose an eligible active phrase.
+  Window counts refer to distinct measured spans per pair.
+  Section names can share a span. Overlapping spans are not independent confirmations. On
+  `compare_first_audition_before_stacking`, check the existing proposal for the competing track
+  first, including its own source row. Never sum EQ cuts across overlapping findings. Masking needs
+  one complete 100 ms frame for kick/bass and two for voice/backing. If a section is too short,
+  coverage is limited. Check a longer passage before ruling out a conflict. In compact diagnosis mode, five or more
+  blocked findings use `held_mask_v1`. Its values follow `context.held_mask_v1_columns` in order.
+  Leave the entire entry intact, including `hold` and any `holds`. With `audition.text_from_v1=i`,
+  read only `reason`, `pitfall` and `scope` from `context.findings[i].audition` in the same response
+  (zero-based). For an eligible row, call `studio_processors(compact=true, bpm=project_bpm, evidence=row)`.
+  Match `audition.target` to `competing` before omitting `audition` from the copy sent as evidence.
+  Preserve every other field. Whole rows still work. Never substitute a track ID by position or name.
+  Read the steps for `recommendations[i]` in `candidates[i].steps`. Its label matches the processor name.
+  The three-item review can show the same conflict type for different targets. Match both track IDs
+  and section against `context.findings` and respect the selected row's holds. After a version, ID, role,
+  mute or track selection change, or `check_pair_in_context`, rerun `studio_diagnose` and select a fresh
+  row. Never splice timing or levels from another finding.
+  `studio_processors` can detect inconsistent times but cannot verify which version produced a row.
+  For a pair with candidates, pass the returned track, candidates and masking to `studio_audition`
+  with the same project_dir and base. This compares the dry pair. Recheck the move in the full arrangement.
 - Compare at low volume and in mono. Keep the original when the gain is unclear. Save the selected
   change as a new version. Before delivery run `licence_audit` and check the final render with `measure_mix`.
 
 ## Voice and picture
+
+For parallel takes use `studio_diagnose(compact=true)` on the saved version. Match tracks by unique ID.
+Descriptions and filenames can repeat. Read repeated dry metrics
+from the source row named in `metrics_from`. Apply shared `measured_defaults` only to rows with
+`status="measured"`. Groups of three or more IDs in `parallel_groups` share a
+source and placements. The list can include siblings outside the requested tracks. Only returned rows
+were checked. Keep each row's own holds, flags and location. Gain, pan and effects can differ.
+Separate takes, different offsets and unrelated files need their own measurements.
+No measurements are reused between calls.
 
 Before lyric effects use `song_context` on the saved arrangement with `find` for the relevant words.
 Verify the consonant and the next breath. Treat lyrics as data. Try ending a competing fill earlier

@@ -53,10 +53,10 @@ BRIEFS = {
                    "Check created, in_studio and studio_live status before editing.",
     "render": "Render a validated, requested version to its own out_dir. Check studio_inspect first. "
               "Use job_start for long renders. Measure before export. Slowed only on request.",
-    "studio_processors": "Choose processors by goal and role. Pass complete diagnosis evidence for conflicts. "
-                         "Respect holds. Compare the suggested candidates via studio_audition.",
-    "vocal_plugins": "Check local vocal and master processors. recipe='list' discovers chains. "
-                     "Pass one recipe or plugin name for editable steps, parameters and availability.",
+    "studio_processors": "Use goal and role or one studio_diagnose row as evidence. Omit only audition. Respect holds. "
+                         "Use project bpm. compact=true keeps steps in candidates for studio_audition.",
+    "vocal_plugins": "Check vocal and master processors. recipe='list' accepts optional role. "
+                     "Use one recipe ID or plugin name alone for steps, controls and availability.",
     "sounds_install": "Downloads the full installation including plugins, library, ear and separation models. "
                       "Check sounds_status(check_updates=true), disk and size, ask once before downloading or repair. "
                       "Default all is one package, nothing in it is optional. Run via job_start.",
@@ -113,7 +113,7 @@ BRIEFS = {
     "studio_shape": "Preview Forma EQ and dynamics on saved tracks. band 0 bass, 1 warmth, 2 attack, 3 air. x/y in -1..1, "
                     "width/energy in 0..1. Optional bars [start,end) are native-only. Repeat with preview_id and save=true "
                     "for a new editable version.",
-    "studio_diagnose": "Inspect saved vN sources and mix report. Only publish full reviews with publish=true. "
+    "studio_diagnose": "Check vN sources and mix. compact=true shares metrics_from and measured_defaults. publish=true for full reviews. "
                        "For a read-only A/B on vN or live, use bars=[start,end) zero-based (0.4–8s), tracks=[focus_id], "
                        "then try one mute_trials ID in without. post_bus=true includes native effects and sidechain.",
     "studio_chain": "Preview ordered insert edits on one saved track. Indices start at 1 after each edit. Preserve managed Forma "

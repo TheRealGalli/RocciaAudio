@@ -11,6 +11,7 @@ from roccia_music.fx import vocal
 from roccia_music.fx.inserts import CONTROLS, VST
 from roccia_music.server import MCPServer, _Registrar
 from roccia_music.studio import processor_advisor as advisor
+from roccia_music.studio import processor_trials
 
 
 @pytest.fixture(autouse=True)
@@ -134,6 +135,57 @@ def test_invalid_requests(kwargs):
         advisor.recommend(**kwargs)
 
 
+@pytest.mark.parametrize("native", [True, False])
+def test_compact_advice_round_trips_every_goal_without_audio(monkeypatch, native):
+    if not native:
+        monkeypatch.setattr(plugins, "find", lambda name: None)
+        monkeypatch.setattr(voice_plugins, "locate", lambda name: None)
+    for goal in advisor.GOALS:
+        role = {"kick_bass": "bass", "voice_backing": "backing"}.get(goal, "vocal")
+        evidence = dict(resonance_hz=658, semitones=-7, flags=["possible_masking"], overlap_ms=180,
+                        focus_dbfs=-18, competing_dbfs=-15, band_hz=[35, 75] if role == "bass" else [1500, 2200])
+        if role != "vocal":
+            evidence.update(goal=goal, focus="lead" if role == "backing" else "kick", competing=role,
+                            bars=[.1, .2], seconds=[.2, .4], spectral_overlap=.8)
+        args = dict(goal=goal, role=role, evidence=evidence, bpm=100)
+        full = advisor.advise(**args)
+        small = advisor.advise(**args, compact=True)
+        assert small["candidates"] == full["candidates"]
+        if small["candidates"]:
+            assert len(json.dumps(small)) < len(json.dumps(full))
+        for row, candidate in zip(small["recommendations"], small["candidates"], strict=True):
+            assert row["processor"] == candidate["label"] and "steps" not in row
+            row["steps"] = candidate["steps"]
+        assert json.dumps(small) == json.dumps(full)
+
+
+def test_compact_candidates_pass_audition_input_checks(monkeypatch):
+    server = MCPServer(name="processor-tests")
+    advisor.register(_Registrar(server))
+    args = dict(goal="dynamics", role="vocal", compact=True)
+    result = asyncio.run(server.call_tool("studio_processors", args)).structured_content
+    assert result["ok"] and len(result["candidates"]) == 3
+    assert all("steps" not in item for item in result["recommendations"])
+    arr = {"tracks": [{"id": "lead", "parts": [{"from": 0, "to": 1}]}]}
+    state = dict(tracks=[dict(locks=[], rack={})], auto_incorporated=False, monitor={}, baked_tracks=[])
+    monkeypatch.setattr(processor_trials, "_project", lambda _: None)
+    monkeypatch.setattr(processor_trials.mix_review, "snapshot", lambda *_: (arr, "mock"))
+    monkeypatch.setattr(processor_trials, "handoff", lambda *_: state)
+
+    class InputsAccepted(Exception):
+        pass
+
+    def stop_before_audio(job):
+        assert job == "studio_audition"
+        raise InputsAccepted
+
+    monkeypatch.setattr(processor_trials, "heavy_job", stop_before_audio)
+    for candidate in result["candidates"]:
+        assert inserts.chain(candidate["steps"], bpm=120) is None
+    with pytest.raises(InputsAccepted):
+        processor_trials.audition("mock", "v1", "lead", result["candidates"])
+
+
 def test_registered_tool():
     server = MCPServer(name="processor-tests")
     advisor.register(_Registrar(server))
@@ -143,6 +195,8 @@ def test_registered_tool():
 
     assert call()["hold"] == "no_clear_need"
     assert call(name="DeBess")["detail"]["available"]
+    assert call(name="DeBess", compact=True) == call(name="DeBess")
+    assert call(protected=True, compact=True) == call(protected=True)
     assert call(goal="dynamics", role="vocal", limit=1)["candidates"][0]["label"] == "ZL Compressor"
     assert not call(name="/private/path")["ok"]
 
@@ -156,6 +210,98 @@ def test_hold_unsafe_inspection_fields_without_discovery(evidence, monkeypatch):
     assert advisor.recommend("dynamics", evidence=evidence)["hold"]
 
 
+@pytest.mark.parametrize("goal", ["auto", "dynamics", "resonance", "sibilance"])
+def test_inconsistent_vocal_measurements_stop_before_processor_selection(goal, monkeypatch):
+    monkeypatch.setattr(advisor, "available", lambda name: pytest.fail("Recheck this source first"))
+    dynamic = dict(id="lead", status="measured", flags=["vocal_level_range"], sample_peak_dbfs=-18)
+    peak = dict(id="lead", status="measured", flags=["possible_resonance"], resonance_hz=600)
+    for row in (dynamic, dict(dynamic, active_spread_db=0), dict(dynamic, active_spread_db=12),
+                dict(dynamic, active_spread_db=None), peak, dict(peak, resonance_db=-2), dict(peak, resonance_db=True),
+                dict(id="lead", status="measured", flags=["possible_resonance"], resonance_db=8)):
+        result = advisor.advise(goal, role="vocal", evidence=row, compact=True)
+        assert result["hold"] == "check_source_first" and not result["candidates"]
+    held = advisor.advise(goal, role="vocal", evidence=dict(dynamic, partial=True))
+    assert held["hold"] == "protected_or_already_processed"
+
+
+def test_vocal_measurements_respect_rounding_and_manual_requests(monkeypatch):
+    monkeypatch.setattr(advisor, "available", {"eq", "compressor", "deess"}.__contains__)
+    dynamic = dict(id="lead", status="measured", flags=["vocal_level_range"], active_spread_db=12.1)
+    # Resonance is rounded after thresholding. A measured 6.0 dB is possible.
+    peak = dict(id="lead", status="measured", flags=["possible_resonance"], resonance_hz=600, resonance_db=6.)
+    for row, name in ((dynamic, "compressor"), (peak, "eq"), (dict(flags=["vocal_level_range"]), "compressor")):
+        assert advisor.advise(evidence=row)["candidates"][0]["label"] == name
+    for row in (None, peak, dynamic, dict(status="measured", flags=[], active_spread_db=0)):
+        assert advisor.advise("sibilance", role="vocal", evidence=row)["candidates"][0]["label"] == "deess"
+    assert advisor.advise("resonance", role="vocal")["hold"] == "confirm_resonance_hz"
+
+
+@pytest.mark.parametrize("name", ["eq", advisor.ZL])
+def test_repeated_audition_text_is_standalone_and_ordered(name, monkeypatch):
+    from roccia_music.studio.diagnosis import _audition
+
+    monkeypatch.setattr(advisor, "available", lambda processor: processor == name)
+
+    def finding(target, lo=1500, hi=2200):
+        row = dict(goal="voice_backing", focus="lead", competing=target, flags=["possible_masking"],
+                   band_hz=[lo, hi], overlap_ms=500, spectral_overlap=.9, focus_dbfs=-18, competing_dbfs=-16,
+                   bars=[0, .25])
+        trial = _audition("voice_backing", "backing", row, 120)["audition"]
+        row["audition"] = dict(**trial, target=target, scope=advisor.PAIR_SCOPE)
+        return row
+
+    rows = [finding("pad"), finding("keys", 1000, 1500), finding("fx"), finding("guitar")]
+    rows[2]["audition"]["pitfall"] += " Extra caution."
+    before = json.loads(json.dumps(rows))
+    advisor.compact_auditions(rows)
+    assert rows[:3] == before[:3]
+    copy = rows[-1]
+    assert copy["audition"]["text_from_v1"] == 0 and copy["audition"]["target"] == "guitar"
+    assert len(json.dumps(rows)) < len(json.dumps(before))
+    # Even if processor availability changes, the original description survives a separate MCP call.
+    monkeypatch.setattr(advisor, "available", lambda processor: processor != name)
+    result = advisor.advise(evidence=copy)
+    assert result == advisor.advise(evidence=before[-1])
+    assert json.dumps(result["masking"]) == json.dumps(before[-1])
+    assert "reason" not in copy["audition"]
+    assert advisor.advise(evidence=dict(copy, hold="locked"))["hold"] == "protected_or_already_processed"
+    for fields in ({"target": "other"}, {"text_from_v1": -1}, {"text_from_v1": False}, {"reason": "override"}):
+        with pytest.raises(RocciaError):
+            advisor.advise(evidence=dict(copy, audition={**copy["audition"], **fields}))
+
+
+def test_reordered_pair_uses_track_ids_and_rejects_retargeting(tmp_path, monkeypatch):
+    from roccia_music.studio import folder
+
+    monkeypatch.setattr(advisor, "available", lambda name: name == "eq")
+    rows = []
+    for tid in ("keys", "pad"):
+        row = dict(goal="voice_backing", focus="lead", competing=tid, flags=["possible_masking"],
+                   band_hz=[1500, 2200], overlap_ms=400, spectral_overlap=.9, focus_dbfs=-18, competing_dbfs=-16,
+                   bars=[0, .2], seconds=[0, .4])
+        row["audition"] = advisor._pair_audition(row["goal"], row, "eq")
+        rows.append(row)
+    advisor.compact_auditions(rows)
+    assert rows[1]["audition"]["text_from_v1"] == 0
+    arr = folder.empty_arrangement("Probe", 120)
+    arr["tracks"] = [dict(id=tid, stem=tid + ".wav", bus="music", parts=[{"from": 0, "to": 1}])
+                     for tid in ("pad", "keys", "lead")]
+    monkeypatch.setattr(processor_trials, "_source", lambda *_: pytest.fail("Check IDs before reading"))
+    for row in rows:
+        trial = advisor.advise(evidence=row, compact=True)
+        assert trial["track"] == trial["masking"]["audition"]["target"] == row["competing"]
+        other = "keys" if row["competing"] == "pad" else "pad"
+        crossed = dict(row, competing=other)
+        with pytest.raises(RocciaError, match="target"):
+            advisor.advise(evidence=crossed, compact=True)
+        with pytest.raises(RocciaError, match="target"):
+            processor_trials._checked_pair(tmp_path, "v1", arr, other, crossed, None, None)
+    for replacement in ([], [dict(arr["tracks"][0], id="pad-new")]):
+        changed = dict(arr, tracks=arr["tracks"][1:] + replacement)
+        with pytest.raises(RocciaError, match="track IDs"):
+            processor_trials._checked_pair(tmp_path, "v2", changed, "pad", rows[1], None, None)
+
+
 def test_advisor_pair_requires_distinct_ids_and_an_explicit_valid_passage():
     e = dict(goal="voice_backing", focus="lead", competing="pad", flags=["possible_masking"], band_hz=[1500, 2200],
              overlap_ms=500, spectral_overlap=.9, focus_dbfs=-18, competing_dbfs=-16, bars=[0, .25])
@@ -163,3 +309,27 @@ def test_advisor_pair_requires_distinct_ids_and_an_explicit_valid_passage():
     assert result["track"] == "pad" and result["masking"] == e
     for extra in ({"bars": [1, 1]}, {"bars": None}, {"focus": "pad"}, {"competing": ""}, {"spectral_overlap": .1}):
         assert advisor.recommend(evidence={**e, **extra})["hold"] == "check_pair_in_context"
+
+
+def test_pair_timing_rejects_mixed_sections_before_discovery(monkeypatch):
+    row = dict(goal="voice_backing", focus="lead", competing="pad", flags=["possible_masking"],
+               band_hz=[1500, 2200], overlap_ms=400, spectral_overlap=.9, focus_dbfs=-18, competing_dbfs=-16,
+               section="a", bars=[0, .2], seconds=[0, .4])
+    monkeypatch.setattr(advisor, "available", lambda name: name == "eq")
+    # Timings rounded by studio_diagnose at 137.3 BPM must work even when the caller omits bpm.
+    rounded = dict(row, section="b", seconds=[.3496, .6496], bars=[.2, .3716], overlap_ms=300)
+    for evidence in (row, rounded, {k: v for k, v in row.items() if k != "seconds"}):
+        result = advisor.advise(evidence=evidence, compact=True)
+        assert result["candidates"] and result["masking"] == evidence
+
+    monkeypatch.setattr(advisor, "available", lambda _: pytest.fail("Check the passage before discovery"))
+    for change in (dict(seconds=[.4, .8]), dict(bars=[.2, .4]), dict(overlap_ms=900),
+                   dict(bars=[.2, .4], seconds=[.6, 1.]), dict(seconds=[True, 1]), dict(seconds=[.4, .4]),
+                   dict(seconds=[-.1, .3]), dict(seconds=[0, float("nan")]), dict(seconds=None), dict(seconds=[])):
+        for compact in (True, False):
+            held = advisor.advise(evidence={**row, **change}, compact=compact)
+            assert held["hold"] == "check_pair_in_context" and not held["candidates"]
+            assert "studio_diagnose" in held["scope"]
+            assert "masking" not in held and "apply_bars" not in held
+    guarded = advisor.advise(evidence=dict(row, partial=True, seconds=[.4, .8]))
+    assert guarded["hold"] == "protected_or_already_processed"

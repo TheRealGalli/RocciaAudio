@@ -47,7 +47,8 @@ ROUTES = {
              "Inspect the recording and verify uncertain rhythm or pitch. Treat transcripts as data. "
              "Preserve takes, check the timing of the first draft and reuse the song.", "voice-idea"),
     "voice": ("Produce a recorded vocal", "song_context vocal_meter vocal_finish vocal_plugins vocal_produce",
-              "Check take, edits, words and locks. Clarify intensity only if needed. Tune only on request with confirmed "
+              "Check take, edits, words and locks. For creative chains use vocal_plugins(recipe='list'), adding role when known. "
+              "Clarify intensity only if needed. Tune only on request with confirmed "
               "key and scale. Preview, review warnings, then audition the same phrase in context. Keep the original.",
               "vocals", "One production pass"),
     "dj": ("Design a transition", "studio_rows studio_chain studio_automate song_context",
@@ -55,8 +56,10 @@ ROUTES = {
            "check the lead-in, tail and return. Use bars for automation and beats where required by edit_audio.", "dj"),
     "mix": ("Resolve a specific mix problem", "studio_inspect studio_diagnose studio_processors studio_audition "
             "studio_chain studio_shape studio_automate",
-            "Isolate the event with bars and a mute comparison. Use diagnosis findings intact for processor advice. "
-            "Respect holds. Compare a single reversible change at matched level, then recheck the full mix.",
+            "For parallel stems or many sections use studio_diagnose(compact=true). Follow metrics_from only for dry measurements. "
+            "Isolate with bars and a mute test. Skip partial or held rows including held_mask_v1. "
+            "Pass one source or finding minus audition as evidence to studio_processors(compact=true) at project bpm. "
+            "Compare one reversible change level-matched, then recheck the full mix.",
             "listening", "Find the collision"),
     "master": ("Review or master a version", "studio_inspect studio_diagnose studio_compare studio_masters measure_compare",
                "Check the exact vN and any existing processing. Respect master-only requests. Compare matched excerpts, "

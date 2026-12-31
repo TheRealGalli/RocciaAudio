@@ -53,6 +53,56 @@ def test_plugin_discovery_is_compatible_and_recipe_selection_is_explicit(monkeyp
     assert not synth["native_swap"]["available"] and synth["available"]
 
 
+def test_role_filter_validates_only_matching_recipes_and_keeps_guards(monkeypatch):
+    server = MCPServer(name="voice-selection")
+    mcp_tools.register(_Registrar(server))
+    validated = []
+    validate = inserts.chain
+
+    def check(steps, bpm):
+        validated.append(steps)
+        return validate(steps, bpm)
+
+    def unexpected(*args):
+        pytest.fail("A recipe list must not look up or instantiate native processors")
+
+    monkeypatch.setattr(inserts, "chain", check)
+    monkeypatch.setattr(voice_plugins.plugins, "find", unexpected)
+    monkeypatch.setattr(voice_plugins.plugins, "load", unexpected)
+    monkeypatch.setattr(voice_plugins, "locate", unexpected)
+
+    def call(**kwargs):
+        return asyncio.run(server.call_tool("vocal_plugins", kwargs)).structured_content
+
+    full = call(recipe="list")
+    assert full["ok"] and len(validated) == len(IDS)
+    for role in ("lead", "adlib", "double", "backing", "fx"):
+        validated.clear()
+        subset = call(recipe="list", role=role)
+        expected = [item for item in full["recipes"] if item["role"] == role]
+        assert expected and subset == dict(full, recipes=expected)
+        assert len(validated) == len(expected)
+        assert len(json.dumps(subset)) < len(json.dumps(full))
+    assert not call(role="lead")["ok"]
+    assert not call(role="lead", recipe="trap_bright")["ok"]
+    assert not call(role="fx", name="ADT")["ok"]
+    with pytest.raises(RocciaError):
+        vocal_recipes.catalog("list", role="unknown")
+
+    # A usable internal recipe and an absent native alternative say nothing about track locks.
+    monkeypatch.setattr(voice_plugins, "locate", lambda _: None)
+    chosen, = call(recipe="list", role="fx")["recipes"]
+    detail = call(recipe=chosen["id"])
+    assert detail["available"] and not detail["native_swap"]["available"]
+    for lock in ("notes", "inserts"):
+        score = dict(meta={"roccia_locks": {"lead": [lock]}},
+                     tracks=[dict(id="lead", bus="voce", stem="take.wav", parts=[])])
+        after = deepcopy(score)
+        after["tracks"][0]["inserts"] = detail["steps"]
+        with pytest.raises(RocciaError, match=f"{lock} locked"):
+            assert_locks(score, after)
+
+
 @pytest.mark.parametrize("recipe", IDS)
 def test_complete_recipes_process_real_stereo_signals(recipe):
     info = vocal_recipes.catalog(recipe)
@@ -68,6 +118,15 @@ def test_complete_recipes_process_real_stereo_signals(recipe):
     assert .001 < np.max(np.abs(result)) < 1 and np.max(np.abs(result - dry)) > .005
     steps[0]["params"].clear()
     assert info["blocks"]["tone"][0]["params"] and vocal_recipes.catalog(recipe)["steps"][0]["params"]
+
+
+def test_invalid_swap_preserves_validation_reason(monkeypatch):
+    params = vocal_recipes._RECIPES["trap_bright"]["native_swap"]["step"]["params"]
+    monkeypatch.setitem(params, "ratio", -1)
+    detail = vocal_recipes.catalog("trap_bright")
+    swap = detail["native_swap"]
+    assert detail["available"] and not swap["available"]
+    assert "ratio" in swap["reason"] and "unavailable" not in swap["reason"]
 
 
 def test_all_block_combinations_and_native_replacements_validate(monkeypatch):

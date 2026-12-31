@@ -14,7 +14,7 @@ import numpy as np
 
 from ..core import plugins
 from ..core.audio import SR
-from ..core.errors import RocciaError
+from ..core.errors import NotInstalled, RocciaError
 from ..core.paths import data_dir
 
 AIR = {"DeBess", "ADT"}
@@ -156,7 +156,7 @@ def _denoise(x):
 def process(name, params, bpm, x=None):
     p = settings(name, params, bpm)
     if not locate(name):
-        raise RocciaError(f"{name} unavailable. Check vocal_plugins or bypass this step.")
+        raise NotInstalled(f"{name} unavailable. Check vocal_plugins or bypass this step.")
     if x is None:
         return
     if name == "RNNoise":

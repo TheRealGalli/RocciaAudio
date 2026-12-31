@@ -196,7 +196,7 @@ def _revision(path, root, raw, tracks, plan):
     return hashlib.sha256(raw + json.dumps(state, sort_keys=True, allow_nan=False).encode()).hexdigest()[:24]
 
 
-def _takes(arr, tracks, selected, numbers, changes):
+def _takes(arr, tracks, selected, numbers, changes, *, compact=False):
     """Match Studio's voiceTakes/setVoiceTake semantics including manual timing and per-lane EQ."""
     meta = arr.get("meta") or {}
     inventory = {}
@@ -210,11 +210,14 @@ def _takes(arr, tracks, selected, numbers, changes):
         number = numbers.get(tid, active)
         if type(number) is not int or not 1 <= number <= len(takes):
             raise RocciaError(f"{tid} has takes 1..{len(takes)}")
-        inventory[tid] = {"active": active, "selected": number, "files": [a["stem"] for a in takes],
-                          "timeline": timeline(arr, takes)}
+        take = takes[number - 1]
+        inventory[tid] = {"active": active, "selected": number}
+        if compact:
+            inventory[tid]["file"] = take["stem"]
+        else:
+            inventory[tid].update(files=[a["stem"] for a in takes], timeline=timeline(arr, takes))
         if number == active:
             continue
-        take = takes[number - 1]
         if not take.get("parts") or any(not 0 <= p["from"] < p["to"] <= arr["bars"] for p in take["parts"]):
             raise RocciaError(f"{tid}: take {number} does not fit the arrangement")
         meta["voice_takes"][tid] = takes
@@ -289,7 +292,8 @@ def vocal_produce(arrangement_path, style="auto", voice_ids=None, backing_ids=No
     warnings = [warning] if warning else []
     selected = voice_ids if voice_ids is not None else [
         k for k, t in tracks.items() if vocal_stem(t) and not printed_layer(t) and not t.get("mute")]
-    inventory = _takes(arr, tracks, selected, take_numbers if take_numbers is not None else {}, changes)
+    inventory = _takes(arr, tracks, selected, take_numbers if take_numbers is not None else {}, changes,
+                       compact=compact)
     pitch = _tuning(tuning, selected, tracks, arr)
     if insert_edits is not None:
         _edit_inserts(arr, insert_edits, changes)
@@ -400,9 +404,13 @@ def vocal_produce(arrangement_path, style="auto", voice_ids=None, backing_ids=No
     plan = {"tracks": changes, "master": arr.get("master", {}), "family": family,
             "genre": template["id"] if template else None, "treatment": treatment}
     token = _revision(path, root, raw, tracks, plan)
+    # Active inserts have already been validated. Only the full view needs a plugin inventory.
+    details = {} if compact else {
+        "available_plugins": [n for n, row in catalog()["processors"].items() if row["available"]],
+        "vocal_layers": vocal_layers(arr),
+    }
     result = {"source": str(path), "preview_id": token, "saved": False, "plan": plan, "takes": inventory,
-              "available_plugins": [n for n, row in catalog()["processors"].items() if row["available"]],
-              "vocal_layers": vocal_layers(arr),
+              **details,
               "voices": analysis["voices"], "phrases": analysis["phrases"], "backing": analysis["backing"],
               "warnings": warnings + analysis["warnings"] + validation["warnings"],
               "next": "After review repeat the same arguments with save=true and this preview_id. "
@@ -423,9 +431,5 @@ def vocal_produce(arrangement_path, style="auto", voice_ids=None, backing_ids=No
     if compact:
         # The complete plan signs the same revision in both views. Keep edits, warnings and measurements.
         result["phrase_count"] = len(result.pop("phrases"))
-        result.pop("vocal_layers")
-        result.pop("available_plugins")
-        result["takes"] = {tid: {"active": t["active"], "selected": t["selected"],
-                                 "file": t["files"][t["selected"] - 1]} for tid, t in inventory.items()}
         result["detail"] = "Use compact=false on preview for all phrases, take timelines, existing inserts and plugins."
     return result

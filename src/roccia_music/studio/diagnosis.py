@@ -1,23 +1,26 @@
 """Bounded source and render checks. Only explicit MCP publication writes a short review."""
 from __future__ import annotations
 
+import functools
 import json
 import math
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 
+from ..core.audio import _file_stamp
 from ..core.errors import RocciaError
 from ..core.toolkit import tool_result
 from ..engine import arrangement
-from ..engine.vocal_finish import _diagnostics, _spectra
+from ..engine.vocal_finish import VOCAL_SPREAD_DB, _activity_samples, _diagnostics, _signal_bounds, _spectra
 from ..engine.vocal_layers import printed_layer, vocal_stem
 from ..measure.loudness import SILENCE, integrated_lufs, lufs_status, true_peak_db
 from ..measure.stereo import correlation
 from . import mix_review
 from .inspection import _mapping, handoff
-from .masking import _clips, context
+from .masking import _clips, compact_findings, context
 from .multiverse import _hash, _project, _require, _scope
 
 
@@ -73,12 +76,24 @@ def _excerpt(path, track, arr):
         if length <= 0 or start < 0:
             return None
         size = min(length, sr * 2)
+        # Short PCM placements fit within two windows. Read their union once, preserving
+        # the same offsets, reduction order and first-wins tie break. Keep longer reads bounded.
+        block = None
+        if size < length <= 2 * size and (f.subtype.startswith("PCM_") or f.subtype in ("FLOAT", "DOUBLE")):
+            f.seek(start)
+            block = f.read(length, dtype="float64", always_2d=True)
+            if len(block) != length or not np.isfinite(block).all():
+                return None
         best = None
         for offset in sorted({start, start + (length - size) // 2, start + length - size}):
-            f.seek(offset)
-            x = f.read(size, dtype="float64", always_2d=True).T
-            if not x.size or not np.isfinite(x).all():
-                return None
+            if block is None:
+                f.seek(offset)
+                x = f.read(size, dtype="float64", always_2d=True).T
+                if not x.size or not np.isfinite(x).all():
+                    return None
+            else:
+                local = offset - start
+                x = block[local:local + size].T
             power = np.mean(x * x)
             if best is None or power > best[0]:
                 best = (power, offset / sr, x, sr)
@@ -98,6 +113,8 @@ def _measure(excerpt, voice):
     power, offset, x, sr = excerpt
     stats = dict(start_s=round(offset, 4), duration_s=round(x.shape[1] / sr, 4), channels=len(x))
     if power < 1e-10:
+        if voice:
+            stats.update(lufs_status=lufs_status(x, SILENCE, sr), flags=["gated_or_silent"])
         return dict(status="quiet_excerpt", **stats)
     peak = np.max(np.abs(x), axis=0)
     lufs = integrated_lufs(x, sr) if len(peak) >= round(.4 * sr) else SILENCE
@@ -106,18 +123,47 @@ def _measure(excerpt, voice):
                  full_scale_frames=int(np.count_nonzero(peak >= .99996)),
                  true_peak_db=round(true_peak_db(x, sr), 2), lufs=None if lufs == SILENCE else round(lufs, 1))
     if len(x) == 2:
-        ratio = np.mean(x.mean(axis=0) ** 2) / power
-        stats["mono_vs_stereo_db"] = round(10 * math.log10(max(1e-12, ratio)), 2)
-        if np.min(x.var(axis=1)) > 1e-12:
-            stats["correlation"] = round(correlation(x), 3)
+        # A rounded correlation of 1 can also describe unequal channels with audible side energy.
+        if np.array_equal(x[0], x[1]):
+            stats.update(identical_channels=True, mono_vs_stereo_db=0.)
+            if x[0].var() > 1e-12:
+                stats["correlation"] = 1.
+        else:
+            ratio = np.mean(x.mean(axis=0) ** 2) / power
+            stats["mono_vs_stereo_db"] = round(10 * math.log10(max(1e-12, ratio)), 2)
+            if np.min(x.var(axis=1)) > 1e-12:
+                stats["correlation"] = round(correlation(x), 3)
+            # A low variance can also be quiet audio or DC. Only report exact silence in this excerpt.
+            elif not np.any(x[0]):
+                stats["silent_channel"] = "left"
+            elif not np.any(x[1]):
+                stats["silent_channel"] = "right"
     flags = _stereo_flags(stats)
     if stats["full_scale_frames"] >= 3 or peak.max() > 1:
         flags.append("possible_clipping")
     elif stats["true_peak_db"] > .05:
         flags.append("intersample_peak")
+    # Keep peak and fold-down readings on the original. Do not mistake a fixed
+    # baseline for vocal dynamics, or suggest processors on DC alone.
+    raw = x.T
+    activity = _activity_samples(raw, round(.02 * sr))
+    if activity is not raw:
+        # Same 0.01 offset threshold as sound quality checks. Always flag pure DC.
+        no_signal = not np.any(activity)
+        if no_signal or np.max(np.abs(raw - activity)) >= .01:
+            flags.append("check_dc")
+        if no_signal:
+            return dict(status="measured", flags=flags, **stats)
+    # Missing LUFS alone can mean a short pickup. Only defer processing when even
+    # the peak is below the -60 dBFS activity floor used by vocal diagnostics.
+    if voice and lufs == SILENCE and peak.max() < .001:
+        flags.append("gated_or_silent")
+        return dict(status="measured", flags=flags, **stats)
+    first, stop = _signal_bounds(activity, round(.02 * sr))
+    x = activity[first:stop].T
     # 100 ms RMS spread across active blocks. Exclude pauses and short one-shots.
     hop = round(.1 * sr)
-    n = len(peak) // hop
+    n = x.shape[1] // hop
     if n >= 8:
         blocks = x[:, :n * hop].reshape(len(x), n, hop)
         levels = 10 * np.log10(np.maximum(1e-12, (blocks ** 2).mean(axis=(0, 2))))
@@ -125,11 +171,11 @@ def _measure(excerpt, voice):
         if len(active) >= 8:
             lo, hi = np.percentile(active, [10, 90])
             stats["active_spread_db"] = round(float(hi - lo), 1)
-            if voice and stats["active_spread_db"] > 12:
+            if voice and stats["active_spread_db"] > VOCAL_SPREAD_DB:
                 flags.append("vocal_level_range")
-    if voice and len(peak) >= round(.4 * sr):
+    if voice and x.shape[1] >= round(.4 * sr):
         hop = round(.02 * sr)
-        blocks = x[:, :len(peak) // hop * hop].reshape(len(x), -1, hop)
+        blocks = x[:, :x.shape[1] // hop * hop].reshape(len(x), -1, hop)
         levels = 10 * np.log10(np.maximum(1e-12, (blocks ** 2).mean(axis=(0, 2))))
         detail = _diagnostics([(levels, _spectra(x.T, hop, sr))])
         if detail["resonance_hz"] is not None:
@@ -149,10 +195,10 @@ def _layers(arr):
     return {tid: group for group in groups.values() if len(group) > 1 for tid in group}
 
 
-def _audition(goal, role, stats, bpm):
+def _audition(goal, role, stats, bpm, *, probe=None):
     from .processor_advisor import recommend
 
-    advice = recommend(goal=goal, role=role, evidence=stats, bpm=bpm, limit=1)
+    advice = recommend(goal=goal, role=role, evidence=stats, bpm=bpm, limit=1, probe=probe)
     if advice.get("hold"):
         return dict(hold=advice["hold"])
     if not advice["recommendations"]:
@@ -182,14 +228,14 @@ def _review(track, row, state, stats, layered, bpm, advise):
     ):
         return dict(hold="review_existing_processing")
     flags = stats.get("flags", [])
-    if set(flags) & {"possible_clipping", "intersample_peak", "mono_loss", "low_correlation"}:
+    if set(flags) & {"possible_clipping", "intersample_peak", "mono_loss", "low_correlation", "check_dc"}:
         return dict(hold="check_source_first")
     if not advise:
         return {}
     if "vocal_level_range" in flags:
-        return _audition("dynamics", "vocal", stats, bpm)
+        return advise("dynamics", "vocal", stats, bpm)
     if "possible_resonance" in flags:
-        return _audition("resonance", "vocal", stats, bpm)
+        return advise("resonance", "vocal", stats, bpm)
     return {}
 
 
@@ -197,19 +243,20 @@ def _context(arr, paths, rows, advise):
     result = context(arr, paths, rows)
     if not advise:
         return result
+    from .processor_advisor import PAIR_SCOPE
     proposed = {r["id"] for r in rows if r.get("audition")}
     for finding in result["findings"]:
         target = finding["competing"]
-        if finding.get("holds"):
+        if finding.get("hold") or finding.get("holds"):
             continue
         if target in proposed:
             finding["hold"] = "compare_first_audition_before_stacking"
             continue
         goal = finding["goal"]
-        finding.update(_audition(goal, "bass" if goal == "kick_bass" else "backing", finding, arr["bpm"]))
+        finding.update(advise(goal, "bass" if goal == "kick_bass" else "backing", finding, arr["bpm"]))
         if "audition" in finding:
             finding["audition"]["target"] = target
-            finding["audition"]["scope"] = "Listen in the flagged bars. Test only on this passage if masking is audible."
+            finding["audition"]["scope"] = PAIR_SCOPE
             proposed.add(target)
     return result
 
@@ -276,25 +323,89 @@ def _location(arr, track, path, stats):
         return None
 
 
+def _source_stats(path, track, arr, group, cache):
+    """Share only dry measurements of identical stem placements within this diagnosis."""
+    voice = vocal_stem(track)
+    key = None
+    if group and track.get("stem"):
+        stamp = _file_stamp(path)
+        key = (group[0], path, stamp, voice)
+        if key in cache:
+            owner, stats = cache[key]
+            return deepcopy(stats), owner
+    excerpt = _excerpt(path, track, arr)
+    if not excerpt:
+        return None, None
+    stats = _measure(excerpt, voice)
+    if key is not None:
+        if _file_stamp(path) != stamp:
+            raise RocciaError("Source changed during diagnosis")
+        # Track locations, holds and advice are always evaluated separately.
+        cache[key] = track["id"], deepcopy(stats)
+    return stats, None
+
+
+def _compact_sources(rows, owners):
+    """Factor dry measurements only. Keep complete per-track decisions and per-pair findings."""
+    keep = {"id", "status", "flags", "location", "hold", "audition", "same_source_and_parts"}
+    independent = []
+    for row in rows:
+        if row["id"] in owners:
+            for key in row.keys() - keep:
+                del row[key]
+            row["metrics_from"] = owners[row["id"]]
+        elif row["status"] == "measured":
+            independent.append(row)
+    common = {}
+    if len(independent) >= 2:
+        # Keep channels on independent rows. studio_processors checks mono width using one row alone.
+        for key in ("start_s", "duration_s", "lufs_status", "full_scale_frames"):
+            value = independent[0].get(key)
+            if value is None or (key == "full_scale_frames" and value != 0):
+                continue
+            if all(row.get(key) == value for row in independent):
+                common[key] = value
+        # A single shared field on just two rows costs as much as the defaults wrapper.
+        if len(independent) == 2 and len(common) < 2:
+            return {}
+        for row in independent:
+            for key in common:
+                del row[key]
+    return common
+
+
 def diagnose(project_dir, version, tracks=None, publish=False, *, expected_sha256=None, studio_root=None,
-             bars=None, without=None, post_bus=False):
+             bars=None, without=None, post_bus=False, compact=False):
     _require(type(post_bus) is bool, "Use post_bus=true or false")
+    _require(type(compact) is bool, "Use compact=true or false")
     if bars is not None or without is not None or post_bus:
         _require(bars is not None and publish is False and expected_sha256 is None and studio_root is None,
                  "Pass bars for a read-only phrase check. Publication requires a full saved version.")
         from .passage import probe
         return probe(project_dir, version, bars, tracks, without, post_bus)
     _require(type(publish) is bool and not (publish and tracks is not None), "To publish a full review, omit tracks and set publish=true")
+    return _diagnose_saved(project_dir, version, tracks, publish=publish, expected_sha256=expected_sha256,
+                           studio_root=studio_root, compact=compact)
+
+
+def _diagnose_saved(project_dir, version, tracks, *, publish=False, expected_sha256=None,
+                    studio_root=None, compact=False, pair_only=False):
     root = _project(project_dir)
-    advise = studio_root is None
+    advise = None
+    if studio_root is None:
+        from .processor_advisor import available
+        # Share only discovery within this request. Recheck guards and validate each calculated step.
+        advise = functools.partial(_audition, probe=functools.cache(available))
     raw, digest = mix_review.snapshot(root, version, expected_sha256)
     fingerprint = _hash(raw)
     arr = arrangement.load(raw, str(root))
     _scope(tracks)
     by_id = {t["id"]: t for t in arr["tracks"]}
+    _require(len(by_id) == len(arr["tracks"]), "Track IDs must be unique.")
     _require(not tracks or set(tracks) <= by_id.keys(), "Unknown track ID")
     state = handoff(arr, tracks)
     layers = _layers(arr)
+    cache, owners, groups = {}, {}, {}
     rows, sources, paths = [], [], {}
     for row in state["tracks"]:
         tid = row["id"]
@@ -305,20 +416,29 @@ def diagnose(project_dir, version, tracks=None, publish=False, *, expected_sha25
         try:
             path = _source(root, row["source"], studio_root)
             sources.append(path)
-            excerpt = _excerpt(path, track, arr) if path else None
-            stats = _measure(excerpt, vocal_stem(track)) if excerpt else dict(status="unavailable")
-            if excerpt:
+            stats, owner = _source_stats(path, track, arr, layers.get(tid), cache) if path else (None, None)
+            if stats is None:
+                stats = dict(status="unavailable")
+            else:
                 paths[tid] = path
                 if stats.get("flags"):
                     stats["location"] = _location(arr, track, path, stats)
+                if compact and owner is not None:
+                    owners[tid] = owner
         except (OSError, RocciaError, RuntimeError, ValueError, OverflowError):
             stats = dict(status="unavailable")
         review = _review(track, row, state, stats, tid in layers, arr["bpm"], advise)
-        if tid in layers:
+        if compact and tid in layers and len(layers[tid]) > 2:
+            groups[layers[tid][0]] = layers[tid]
+        elif tid in layers:
             review["same_source_and_parts"] = [other for other in layers[tid] if other != tid]
         rows.append(dict(id=tid, **stats, **review))
+    # Trials need fresh source checks and all holds, including those added by earlier proposals.
+    pair_context = _context(arr, paths, rows, advise)
+    if pair_only:
+        return dict(fingerprint=fingerprint, context=pair_context)
     report = _report(root / "renders" / version, fingerprint, state["master"], sources)
-    result = dict(version=version, fingerprint=fingerprint, sources=rows, render=report, context=_context(arr, paths, rows, advise),
+    result = dict(version=version, fingerprint=fingerprint, sources=rows, render=report, context=pair_context,
                 scope="One high-energy source excerpt per active track before mix processing. "
                       "Render values describe the stored full mix report only. The fingerprint covers the score, not audio bytes.",
                 guidance="Check full-scale peaks on the original and fold stereo to mono before changing width. "
@@ -331,17 +451,37 @@ def diagnose(project_dir, version, tracks=None, publish=False, *, expected_sha25
         result["review_file"] = mix_review.publish_review(root, review)
     elif expected_sha256 is not None:
         mix_review.verify(root, review)
+    if groups:
+        result["parallel_groups"] = list(groups.values())
+    # Shorten only the response after all checks, advice and review generation.
+    if compact:
+        from .processor_advisor import compact_auditions
+        compact_findings(result["context"])
+        compact_auditions(result["context"]["findings"])
+        common = _compact_sources(rows, owners)
+        if common:
+            result["measured_defaults"] = common
     return result
 
 
 def register(server):
     @server.tool()
     def studio_diagnose(project_dir: str, version: str, tracks: list[str] | None = None, publish: bool = False,
-                        bars: list[float] | None = None, without: list[str] | None = None, post_bus: bool = False) -> dict:
+                        bars: list[float] | None = None, without: list[str] | None = None, post_bus: bool = False,
+                        compact: bool = False) -> dict:
         """After studio_inspect, check saved vN source excerpts for peaks, mono cancellation and dynamics.
         Locate possible kick/bass and voice/backing masking by section. Include both track IDs for a scoped comparison.
+        Masking windows count distinct spans per pair, even if section names repeat. Overlaps can share evidence.
+        Coverage is limited for sections shorter than one full 100 ms frame (kick/bass) or two (voice/backing).
         Check pitch doubles and note releases. Scope to 1–8 active tracks for duration and placement details.
         Reads a matching mix report. No audio edits, plugin loading or render. Read only by default.
+        compact=true shares identical dry stem measurements via metrics_from (source row ID) and lists
+        groups of 3+ parallel IDs once in parallel_groups. measured_defaults applies only to rows with
+        status=measured. Keep each row's own flags, location, hold and advice. Five or more held findings
+        use context.held_mask_v1_columns. For studio_processors use one eligible row from sources or
+        context.findings as evidence. Omit only audition. Keep the original row for reference.
+        For repeated audition text, text_from_v1 is a zero-based index into context.findings. Copy only
+        reason, pitfall and scope from that earlier audition. Reviews and phrase checks are unchanged.
         For folder mode, omit tracks and set publish=true to atomically save only .studio/diagnosi/vN.json in the project.
 
         For a short phrase in vN or live, pass zero-based bars=[start,end) spanning 0.4–8 seconds.
@@ -354,4 +494,5 @@ def register(server):
         check the passage. Default excludes inserts and buses. Set post_bus=true for an estimated pre-master
         including native inserts, sends, sidechain and bus effects with up to 4 s of history. Unsupported effects
         return an error. Never publish a phrase or infer artistic quality."""
-        return tool_result(diagnose, project_dir, version, tracks, publish, bars=bars, without=without, post_bus=post_bus)
+        return tool_result(diagnose, project_dir, version, tracks, publish, bars=bars, without=without,
+                           post_bus=post_bus, compact=compact)

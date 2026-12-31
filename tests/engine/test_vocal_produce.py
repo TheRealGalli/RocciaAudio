@@ -42,6 +42,121 @@ def project(tmp_path):
     return path
 
 
+@pytest.fixture
+def mock_preview(tmp_path, monkeypatch):
+    from roccia_music.core import plugins
+    from roccia_music.engine import vocal_produce as producer
+    from roccia_music.engine import voice_plugins
+
+    (tmp_path / "arrangements").mkdir()
+    (tmp_path / "project.json").write_text("{}")
+    path = tmp_path / "arrangements/v1.json"
+    takes = [{"stem": name, "parts": [{"from": 0, "to": 1}]} for name in ("lead.wav", "alt.wav")]
+    for take in takes:
+        (tmp_path / take["stem"]).touch()
+    path.write_text(json.dumps({
+        "schema": A.SCHEMA, "bpm": 120, "bars": 1, "sounds": {}, "master": {"lufs": -14},
+        "meta": {"voice_takes": {"lead": takes}}, "tracks": [{"id": "lead", "bus": "voce", **takes[0]}],
+    }))
+
+    def analyse(*args, **kwargs):
+        info = dict(noise_detected=True, noise_floor_dbfs=-46, active_dbfs=-20, tail_detected=False,
+                    resonance_hz=None, presence_db=-4, air_db=-10)
+        return dict(voices=[dict(track="lead", role="lead", phrases=1, analysis=info)],
+                    phrases=[dict(track="lead", start_s=0, end_s=.5)], backing=[], proposals=[], warnings=["mock"])
+
+    probes = []
+    monkeypatch.setattr(producer, "vocal_finish", analyse)
+    monkeypatch.setattr(plugins, "load", lambda *a, **kw: pytest.fail("Unexpected plugin load"))
+    monkeypatch.setattr(plugins, "find", probes.append)
+    monkeypatch.setattr(voice_plugins, "locate", probes.append)
+    return path, probes
+
+
+@pytest.mark.parametrize(("role", "bpm"), [("lead", 142), ("adlib", 87), ("double", 128), ("backing", 78), ("fx", 162)])
+def test_recipe_steps_and_native_fallback_match_preview(mock_preview, monkeypatch, role, bpm):
+    from roccia_music.engine import vocal_recipes, voice_plugins
+
+    path, probes = mock_preview
+    score = json.loads(path.read_text())
+    score["bpm"] = bpm
+    score["tracks"][0]["role"] = role
+    path.write_text(json.dumps(score))
+    args = dict(voice_ids=["lead"], duck=False, compact=True)
+
+    def locate(name):
+        probes.append(name)
+        return "/mock" if installed else None
+
+    monkeypatch.setattr(voice_plugins, "locate", locate)
+    rows = vocal_recipes.catalog("list", role=role)["recipes"]
+    assert rows and not probes
+    for row in rows:
+        for installed in (False, True):
+            probes.clear()
+            recipe = vocal_recipes.catalog(row["id"])
+            swap = recipe["native_swap"]
+            assert probes == [swap["processor"]]
+            assert row["available"] and recipe["available"] and swap["available"] is installed
+            steps = recipe["steps"].copy()
+            if installed:
+                steps[swap["number"] - 1] = swap["step"]
+                assert "reason" not in swap
+            else:
+                original = steps[swap["number"] - 1]["effect"]
+                assert swap["processor"] in swap["reason"] and original in swap["reason"]
+                assert f"step {swap['number']}" in swap["reason"]
+            preview = vocal_produce(path, chains={"lead": steps}, **args)
+            assert preview["plan"]["tracks"] == {"lead": {"append_inserts": steps}}
+            assert preview["plan"]["master"] == score["master"] and not preview["saved"]
+    assert json.loads(path.read_text()) == score
+
+
+@pytest.mark.parametrize("cleanup", ["phone", "auto"])
+def test_compact_preview_skips_only_display_inventories(mock_preview, monkeypatch, cleanup):
+    from roccia_music.engine import vocal_produce as producer
+
+    path, probes = mock_preview
+    args = dict(voice_ids=["lead"], duck=False, cleanup=cleanup, take_numbers={"lead": 2})
+    full = vocal_produce(path, **args)
+    assert probes and full["available_plugins"] == [] and full["vocal_layers"]["lead"]
+    assert full["takes"]["lead"]["timeline"][1]["stem"] == "alt.wav"
+    probes.clear()
+    for name in ("catalog", "vocal_layers", "timeline"):
+        monkeypatch.setattr(producer, name, lambda *a: pytest.fail("Unexpected inventory"))
+    short = vocal_produce(path, compact=True, **args)
+    assert probes == (["RNNoise"] if cleanup == "phone" else [])
+    assert not {"available_plugins", "vocal_layers", "phrases"}.intersection(short)
+    assert short["takes"]["lead"] == {"active": 1, "selected": 2, "file": "alt.wav"}
+    for key in ("preview_id", "plan", "warnings", "voices", "next"):
+        assert short[key] == full[key]
+    if cleanup == "phone":
+        assert any("RNNoise unavailable" in warning for warning in short["warnings"])
+
+
+def test_compact_preview_keeps_insert_and_take_guards(mock_preview):
+    path, probes = mock_preview
+    args = dict(voice_ids=["lead"], duck=False, compact=True)
+    plugin = [{"effect": "plugin", "params": {"name": "ZL Compressor"}}]
+    for custom in (dict(chains={"lead": plugin}), dict(master_inserts=plugin)):
+        with pytest.raises(RocciaError, match="ZL Compressor unavailable"):
+            vocal_produce(path, **args, **custom)
+    assert probes == ["ZL Compressor", "ZL Compressor"]
+    with pytest.raises(RocciaError, match="has takes"):
+        vocal_produce(path, **args, take_numbers={"lead": 3})
+    arr = json.loads(path.read_text())
+    arr["meta"]["roccia_locks"] = {"lead": ["inserts"]}
+    path.write_text(json.dumps(arr))
+    with pytest.raises(RocciaError, match="inserts locked"):
+        vocal_produce(path, **args)
+    steps = [{"effect": "highpass", "params": {"hz": 80}}]
+    arr["tracks"][0]["inserts"] = steps
+    arr["meta"]["roccia_sculpt"] = {"lead": steps}
+    path.write_text(json.dumps(arr))
+    with pytest.raises(RocciaError, match="Studio macro"):
+        vocal_produce(path, **args, insert_edits={"lead": [{"number": 1, "step": None}]})
+
+
 def test_treatment_tuning_and_compact_preview(project):
     args = dict(voice_ids=["take"], treatment="light", duck=False,
                 tuning={"take": {"mode": "natural", "key": "A", "scale": "minor"}})

@@ -6,6 +6,7 @@ import pytest
 
 from roccia_music.core.audio import SR
 from roccia_music.core.errors import RocciaError
+from roccia_music.measure import master_audit
 from roccia_music.measure.loudness import integrated_lufs, true_peak_db
 from roccia_music.measure.master_audit import audit_masters
 
@@ -34,6 +35,37 @@ def test_different_gains_produce_same_listening_level_without_changing_originals
         assert abs(row["sections"]["first"]["relative_gain_db"]) < .01
     assert np.array_equal(x, source())
     json.dumps(report, allow_nan=False)
+
+
+def test_rolling_reference_is_lazy_and_shared_only_within_one_comparison(monkeypatch):
+    prepare = master_audit._rolling_checker
+    prepared = []
+
+    def count(source, before, sr):
+        prepared.append(source)
+        return prepare(source, before, sr)
+
+    monkeypatch.setattr(master_audit, "_rolling_checker", count)
+    x = source()[:, :SR]
+    missing = {"silent": x * 0, "below_gate": x * 1e-5}
+    report = audit_masters(x, missing)
+    assert not prepared
+    for reason, row in report["candidates"].items():
+        assert row["lufs_status"] == row["matched_lufs_status"] == reason
+        assert row["blocked"] == [reason]
+
+    gap = x.copy()
+    gap[:, SR // 2:] = 0
+    anti = x.copy()
+    anti[1, :SR // 2] *= -1
+    rows = audit_masters(x, {**missing, "gap": gap, "anti": anti, "ok": x * 2})["candidates"]
+    assert len(prepared) == 1 and prepared[0] is x
+    assert rows["gap"]["dropout_intervals_s"] == [[.5, 1.]]
+    # The window starting at 25 ms still has 95% cancellation and joins the first one.
+    assert rows["anti"]["mono_cancellation_intervals_s"] == [[0., .525]]
+    assert not rows["ok"]["blocked"]
+    assert not audit_masters(anti, {"same": anti.copy()})["candidates"]["same"]["blocked"]
+    assert len(prepared) == 2 and prepared[1] is anti
 
 
 def test_preview_ceiling_and_silence_do_not_bias_valid_candidates():

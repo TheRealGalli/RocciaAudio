@@ -19,6 +19,10 @@ STYLES = {
 }
 MUSIC = {"music", "musica", "synth", "lead", "keys", "pad", "strings", "guitar"}
 
+# Shared with the Studio source diagnosis and its processor recommendations.
+VOCAL_SPREAD_DB = 12
+RESONANCE_MIN_DB = 6
+
 
 def _style(style, genre):
     name = style.strip().lower()
@@ -89,29 +93,87 @@ def _diagnostics(clips):
     # Compare energy per Hz to both flanks. A local peak is a candidate,
     # never proof of a room mode. Keep the corrective cut small.
     excess = 10 * np.log10((relative[:, 1] + 1e-10) / ((relative[:, 0] + relative[:, 2]) * 5 / 8 + 1e-10))
-    strong = (relative[:, 1] > .04) & (excess > 6)
+    strong = (relative[:, 1] > .04) & (excess > RESONANCE_MIN_DB)
     if strong.mean() >= .35 and strong.sum() >= 8 and spec.shape[1] >= 11:
         report["resonance_hz"] = 500 + 50 * int(relative[strong, 6:].mean(axis=0).argmax())
         report["resonance_db"] = round(min(48., float(np.median(excess[strong]))), 1)
     return report
 
 
+def _signal_bounds(block, hop=None):
+    """Exact digital padding only. Keep quiet samples and both stereo channels."""
+    first, stop = 0, len(block)
+    if stop and (not block[0].any() or not block[-1].any()):
+        present = np.any(block, axis=1)
+        first = int(present.argmax())
+        stop = len(block) - int(present[::-1].argmax()) if present[first] else 0
+        # A sampled zero crossing can put the first nonzero sample one frame after a grid edge.
+        if hop and first and (stop - first + 1) % hop == 0:
+            first -= 1
+    return first, stop
+
+
+def _activity_samples(block, hop):
+    """Subtract a confirmed flat baseline per channel on an analysis copy only."""
+    first, stop = _signal_bounds(block)
+    full = (stop - first) // hop
+    if not full:
+        return block
+    # Require the same flat baseline at both edges. A single clipped plateau inside
+    # a phrase is not a reliable estimate of a recording offset.
+    cleaned = block
+    for channel in range(block.shape[1]):
+        samples = block[first:stop, channel]
+        baseline = samples[0]
+        if not baseline or not np.all(samples[:hop] == baseline) or not np.all(samples[-hop:] == baseline):
+            continue
+        windows = samples[:full * hop].reshape(full, hop)
+        if np.any((windows[:, 0] != baseline) & np.all(windows == windows[:, :1], axis=1)):
+            continue
+        if cleaned is block:
+            cleaned = block.copy()
+        cleaned[first:stop, channel] -= baseline
+    return cleaned
+
+
 def _envelope(f, offset, frames, spectra=None):
-    """20 ms RMS, adding stereo powers. Decode at most 256 hops per block."""
+    """Align the 20 ms grid to content, retaining the original time of the first and last samples."""
     hop = max(1, round(.02 * f.samplerate))
     f.seek(offset)
     levels = []
     peak = 0.
+    leading = used = 0
+    pending = None
     for block in f.blocks(blocksize=256 * hop, frames=frames, always_2d=True, dtype="float32"):
         peak = max(peak, float(np.max(np.abs(block))))
+        block = _activity_samples(block, hop)
+        if pending is not None:
+            block = np.concatenate((pending, block))
+        first, stop = _signal_bounds(block, hop)
+        if not levels:
+            if not stop:
+                leading += len(block)
+                continue
+            leading += first
+            block = block[first:]
+            stop -= first
         power = np.mean(np.square(block, dtype=np.float64), axis=1)
+        if stop:
+            used = len(levels) * hop + stop
+            if stop % hop:
+                # If only zeros follow, the final partial hop ends at the last real sample.
+                last_level = power[stop - stop % hop:stop].mean()
         full = len(power) // hop
         if full and spectra is not None:
             spectra.append(_spectra(block, hop, f.samplerate))
         levels.extend(power[:full * hop].reshape(full, hop).mean(axis=1))
-        if full * hop < len(power):
-            levels.append(power[full * hop:].mean())
-    return np.asarray(levels), hop / f.samplerate, peak
+        pending = block[full * hop:].copy() if full * hop < len(power) else None
+    # Trim only outer silence. Preserve pauses between phrases even across decoded blocks.
+    full, remainder = divmod(used, hop)
+    levels = levels[:full]
+    if remainder:
+        levels.append(last_level)
+    return np.asarray(levels), hop, peak, leading, used
 
 
 def _segments(arr, track, root, lo, hi, voice, clips=None):
@@ -140,14 +202,17 @@ def _segments(arr, track, root, lo, hi, voice, clips=None):
             offset = round((start - clip["t"] + skip) * sr)
             # Looping one recorded decay must not count as repeated evidence.
             spectra = [] if clips is not None and (offset, frames) not in analysed else None
-            power, hop, p = _envelope(f, offset, frames, spectra)
+            power, hop_frames, p, leading, used = _envelope(f, offset, frames, spectra)
             peak = max(peak, p)
             if not len(power):
                 continue
             levels = 10 * np.log10(np.maximum(1e-12, power))
-            if spectra:
+            if spectra and used >= hop_frames:
                 analysed.add((offset, frames))
-                clips.append((levels, np.concatenate(spectra)))
+                clips.append((levels, np.concatenate(spectra)[:used // hop_frames]))
+            start += leading / sr
+            end = min(end, start + used / sr)
+            hop = hop_frames / sr
             # Adapt to room noise but keep sustained phrases and quiet doubles.
             high = max(np.percentile(levels, 95), levels.max() - 12)
             floor = np.percentile(levels, 15)

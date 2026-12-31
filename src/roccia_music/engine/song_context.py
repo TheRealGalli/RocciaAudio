@@ -18,13 +18,64 @@ SR = 16000
 MODELS = ("base", "small", "medium", "large-v3", "large-v3-turbo")
 
 
-def _read(stream, start, duration):
+def _recover_channels(data, mono, rate):
+    """Keep local evidence when a stereo average loses a channel or cancels a phrase."""
+    hop = max(1, round(.05 * rate))
+    stop = len(mono) // hop * hop
+    count = (len(mono) + hop - 1) // hop
+    power = np.empty((count, 2))
+    folded = np.empty(count)
+    # Work in 50 ms windows like the acoustic cues. Include a short final window without padding.
+    for a, b, width in ((0, stop, hop), (stop, len(mono), len(mono) - stop)):
+        if a == b:
+            continue
+        stereo = data[a:b].reshape(-1, width, 2)
+        mix = mono[a:b].reshape(-1, width)
+        rows = slice(a // hop, a // hop + len(mix))
+        power[rows] = np.einsum("ntc,ntc->nc", stereo, stereo, dtype=np.float64)
+        folded[rows] = np.einsum("nt,nt->n", mix, mix, dtype=np.float64)
+    strongest = power.max(axis=1)
+    lost = folded < .01 * strongest
+    single = (strongest > 0) & (power.min(axis=1) == 0)
+    if not (lost | single).any():
+        return False
+    # -1 retains the average. Keep one side throughout a cancellation, even
+    # if small level changes would otherwise flip polarity every 50 ms.
+    choice = np.where(single, power.argmax(axis=1), -1)
+    for a, b in np.flatnonzero(np.diff(np.r_[False, lost, False])).reshape(-1, 2):
+        choice[a:b] = power[a:b].sum(axis=0).argmax()
+
+    # Ease into the next selection before its boundary. Even a one-sample
+    # final window keeps its actual signal and needs no padding or time shift.
+    changes = np.flatnonzero(choice[1:] != choice[:-1]) + 1
+    fade = min(hop, max(1, round(.005 * rate)))
+    weight = .5 - .5 * np.cos(np.linspace(0, np.pi, fade, dtype=mono.dtype))
+    start = 0
+    for end in np.r_[changes, count]:
+        cut = min(end * hop, len(mono))
+        if choice[start] >= 0:
+            mono[start * hop:cut] = data[start * hop:cut, choice[start]]
+        if end < count and strongest[end - 1] and strongest[end]:
+            edge = data[cut-fade:cut]
+            target = edge.mean(axis=1) if choice[end] < 0 else edge[:, choice[end]]
+            segment = mono[cut-fade:cut]
+            segment += weight * (target - segment)
+        start = end
+    return bool(lost.any())
+
+
+def _read(stream, start, duration, *, warnings=None, label="Mix"):
     stream.seek(min(len(stream), round(start * stream.samplerate)))
     data = stream.read(round(duration * stream.samplerate), dtype="float32", always_2d=True)
     if not len(data):
         return np.zeros(0, dtype="float32")
     mono = data.mean(axis=1)
-    if data.shape[1] > 1 and np.linalg.norm(mono) < .1 * np.linalg.norm(data[:, 0]):
+    if data.shape[1] == 2:
+        if _recover_channels(data, mono, stream.samplerate) and warnings is not None:
+            warning = f"{label}: local mono cancellation. Cues use the stronger channel there. Check polarity before EQ."
+            if warning not in warnings:
+                warnings.append(warning)
+    elif data.shape[1] > 2 and np.linalg.norm(mono) < .1 * np.linalg.norm(data[:, 0]):
         mono = data[:, 0]
     return soxr.resample(mono, stream.samplerate, SR)
 
@@ -36,7 +87,7 @@ def _recording(track, root):
     return path
 
 
-def _timeline(arr, track, root, lo, hi):
+def _timeline(arr, track, root, lo, hi, *, warnings=None):
     path = _recording(track, root)
     for p in track.get("parts", []):
         length = p.get("length_bars") or 1
@@ -52,7 +103,7 @@ def _timeline(arr, track, root, lo, hi):
             length = min(hi, clip["cut_at"] or hi, start + duration - offset) - start
             if length <= 0:
                 continue
-            block = _read(f, offset, length)
+            block = _read(f, offset, length, warnings=warnings, label=track["id"])
             i = round((start - lo) * SR)
             target = audio[i:i+len(block)]
             target += block[:len(target)] * clip["gain"]
@@ -202,11 +253,12 @@ def song_context(arrangement_path, voice_ids=None, language="auto", model="small
         if mix.is_file() and mix.resolve().is_relative_to(root) and mix.stat().st_mtime >= newest:
             with sf.SoundFile(mix) as stream:
                 if len(stream) / stream.samplerate >= hi - .001:
-                    result["mix_cues"] = _cues(_read(stream, lo, hi-lo), lo, hi, bar, sections)
+                    audio = _read(stream, lo, hi-lo, warnings=result["warnings"])
+                    result["mix_cues"] = _cues(audio, lo, hi, bar, sections)
         if not result["mix_cues"]:
             result["warnings"].append("No current full-length mix.wav. Only dry vocal cues available. Render to refresh.")
         for k in ids:
-            audio = _timeline(arr, tracks[k], root, lo, hi)
+            audio = _timeline(arr, tracks[k], root, lo, hi, warnings=result["warnings"])
             voice = _transcribe(get_model, audio, lo, bar, sections, language, find, word_timestamps)
             voice["dry_cues"] = _cues(audio, lo, hi, bar, sections)
             result["voices"][k] = voice

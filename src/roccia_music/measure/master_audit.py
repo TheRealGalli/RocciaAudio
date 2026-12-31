@@ -68,12 +68,12 @@ def _measure(x, windows, sr):
                           for name, (a, b) in windows.items()})
 
 
-def _rolling_failures(source, candidate, before, row, sr):
-    """Check inside long sections and unlabelled gaps, independent of the bar grid."""
+def _rolling_checker(source, before, sr):
+    """Prepare the common window grid and premaster levels once per aligned comparison."""
     width = round(.5 * sr)
     last = source.shape[1] - width
     if last < 0:
-        return [], []
+        return lambda candidate, row: ([], [])
     starts = np.r_[np.arange(0, last, round(.025 * sr)), last]
     # Reduce each signal only once. The last window may be off the normal grid.
     edges = np.union1d(starts, starts + width)
@@ -99,13 +99,17 @@ def _rolling_failures(source, candidate, before, row, sr):
         return [[round(lo / sr, 4), round(hi / sr, 4)] for lo, hi in merged]
 
     old, old_mono = levels(source)
-    new, new_mono = levels(candidate)
     active = old >= 10 ** (max(-70, before["rms_db"] - 30) / 10)
-    gain = row["lufs"] - before["lufs"]
-    lost = active & (new < old * 10 ** ((gain - 15) / 10))
-    # A muted passage has no measurable stereo phase, so report it only once.
-    cancelled = active & ~lost & (new_mono < 10 ** (-12 / 10)) & (new_mono < old_mono * 10 ** (-6 / 10))
-    return intervals(lost), intervals(cancelled)
+
+    def check(candidate, row):
+        new, new_mono = levels(candidate)
+        gain = row["lufs"] - before["lufs"]
+        lost = active & (new < old * 10 ** ((gain - 15) / 10))
+        # A muted passage has no measurable stereo phase, so report it only once.
+        cancelled = active & ~lost & (new_mono < 10 ** (-12 / 10)) & (new_mono < old_mono * 10 ** (-6 / 10))
+        return intervals(lost), intervals(cancelled)
+
+    return check
 
 
 def _check(before, row, ceiling):
@@ -178,6 +182,7 @@ def audit_masters(premaster, previews, *, sections=None, ceilings=None, sr=SR):
     if before["lufs"] == SILENCE:
         raise RocciaError("The chosen premaster excerpt is silent. Choose a louder passage.")
     candidates = {}
+    check_windows = None
     for key, audio in previews.items():
         x = _stereo(audio, sr)
         if x.shape != source.shape:
@@ -188,7 +193,9 @@ def audit_masters(premaster, previews, *, sections=None, ceilings=None, sr=SR):
         row = _measure(x, windows, sr)
         warnings, blocked = _check(before, row, ceiling)
         if row["lufs"] != SILENCE:
-            gaps, cancellations = _rolling_failures(source, x, before, row, sr)
+            if check_windows is None:
+                check_windows = _rolling_checker(source, before, sr)
+            gaps, cancellations = check_windows(x, row)
             if gaps:
                 blocked.add("section_dropout")
                 row["dropout_intervals_s"] = gaps

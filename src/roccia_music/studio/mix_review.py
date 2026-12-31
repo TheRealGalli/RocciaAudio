@@ -20,6 +20,7 @@ HOLDS = {
     "review_existing_sidechain": "Sidechain già presente",
     "review_existing_processing": "Trattamento già presente",
     "check_source_first": "Verifica prima la sorgente",
+    "no_compatible_processor": "Nessun processore compatibile",
 }
 
 
@@ -156,8 +157,18 @@ def _source(row):
         return 2, _issue("possible_clipping", "Picchi sulla sorgente",
                          f"L’estratto raggiunge {row['true_peak_db']:g} dBTP prima degli effetti di mix.",
                          "Ascolta l’originale e controlla se gli attacchi distorcono.", warning=True, **args)
+    if "check_dc" in flags:
+        return 3, _issue("check_dc", "Offset sulla sorgente",
+                         "Un canale presenta un livello costante diverso da zero ai bordi dell’estratto.",
+                         "Controlla la registrazione e l’ingresso prima di applicare effetti.", warning=True, **args)
     if "mono_loss" in flags or "low_correlation" in flags:
         return 3, _mono(row, **args)
+    if "gated_or_silent" in flags:
+        reason = ("L’estratto contiene solo silenzio digitale." if row.get("lufs_status") == "silent"
+                  else "Il segnale è presente ma troppo debole per valutare la voce in questo estratto.")
+        return 3, _issue("quiet_excerpt", "Verifica il passaggio vocale", reason,
+                         "Controlla la posizione della frase e scegli un passaggio attivo prima di applicare effetti.",
+                         warning=True, **args)
     if "vocal_level_range" in flags:
         return 6, _issue("vocal_level_range", "Dinamica della voce",
                          f"Fra le parti deboli e forti dell’estratto ci sono {row['active_spread_db']:g} dB.",
@@ -175,7 +186,18 @@ def _pair(finding):
     reason = f"Le due parti condividono la zona fra {low} e {high} Hz per circa {finding['overlap_ms']} ms."
     action = ("Ascolta se la cassa perde l’attacco quando entra il basso." if kick else
               "Ascolta se le parole restano chiare quando suona anche la base.")
-    return _issue(finding["goal"], title, reason, action, [finding["focus"], finding["competing"]], finding.get("holds"), finding)
+    tracks = [finding["focus"], finding["competing"]]
+    holds = dict(finding.get("holds") or {})
+    if finding.get("hold") == "compare_first_audition_before_stacking":
+        # A source trial can take priority over every pair finding for this target.
+        holds.setdefault(finding["competing"], "check_source_first")
+    elif finding.get("hold") == "no_compatible_processor":
+        holds.setdefault(finding["competing"], "no_compatible_processor")
+    if finding.get("partial"):
+        # A later read failed for this pair. Recheck both sources without replacing specific locks.
+        for tid in tracks:
+            holds.setdefault(tid, "check_source_first")
+    return _issue(finding["goal"], title, reason, action, tracks, holds, finding)
 
 
 def summarize(result, digest):
@@ -183,7 +205,15 @@ def summarize(result, digest):
     candidates = list(_mix(render))
     rows = [r for r in result["sources"] if r["status"] not in ("muted", "empty")]
     candidates.extend(item for r in rows if (item := _source(r)))
-    candidates.extend((3, _pair(f)) for f in context["findings"])
+    # Keep one issue per target. A stronger but held passage must not hide
+    # the first eligible trial on another phrase.
+    targets = {}
+    for finding in context["findings"]:
+        key = finding["goal"], finding["competing"]
+        if key not in targets or (targets[key]["protected"] and not finding.get("hold")
+                                  and not finding.get("holds") and not finding.get("partial")):
+            targets[key] = _pair(finding)
+    candidates.extend((3, issue) for issue in targets.values())
     issues, seen = [], set()
     for _, issue in sorted(candidates, key=lambda x: x[0]):
         if issue["code"] in seen:
@@ -192,6 +222,15 @@ def summarize(result, digest):
         seen.add(issue["code"])
         if len(issues) == 3:
             break
+    # Keep priority and diversity first. Use spare space to distinguish a held
+    # target from an unblocked one in the same kind of conflict.
+    for primary in issues.copy():
+        if len(issues) == 3:
+            break
+        other = next((item for item in targets.values() if item["code"] == primary["code"]
+                      and item["protected"] != primary["protected"]), None)
+        if other:
+            issues.append(other)
     measured = sum(r["status"] == "measured" for r in rows)
     coverage = dict(measured=measured, active=len(rows), windows=sum(x["windows"] for x in context["pairs"]),
                     limited=bool(context["limited"] or context["partial_tracks"] or measured < len(rows)))

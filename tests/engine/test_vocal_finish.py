@@ -12,8 +12,63 @@ from roccia_music.core.audio import SR
 from roccia_music.core.errors import RocciaError
 from roccia_music.engine import arrangement as A
 from roccia_music.engine.mixer import Mixer
-from roccia_music.engine.vocal_finish import vocal_finish
+from roccia_music.engine.vocal_finish import _activity_samples, _envelope, vocal_finish
 from roccia_music.server import build_server
+
+
+def test_activity_baseline_requires_matching_edges_and_consistent_flat_windows():
+    hop = 160
+    varying = .1 * np.sin(np.arange(hop))
+    flat = np.full(hop, .1)
+    for data in (np.r_[varying, flat, varying], np.r_[flat, varying, -flat], np.r_[flat, -flat, flat]):
+        samples = data[:, None]
+        assert _activity_samples(samples, hop) is samples
+    block = np.column_stack((np.r_[flat, varying + .1, flat], np.tile(varying, 3)))
+    raw = block.copy()
+    activity = _activity_samples(block, hop)
+    np.testing.assert_array_equal(block, raw)
+    np.testing.assert_array_equal(activity[:, 1], raw[:, 1])
+    np.testing.assert_allclose(activity[:, 0], np.r_[flat * 0, varying, flat * 0], atol=1e-12)
+
+
+def test_padding_preserves_phrase_analysis_and_mix_windows(tmp_path):
+    sr = 16000
+    (tmp_path / "project.json").write_text("{}")
+    (tmp_path / "arrangements").mkdir()
+    path = tmp_path / "arrangements/v1.json"
+    tracks = [dict(id=k, bus=bus, stem=k + ".wav", parts=[{"from": 0, "to": 1}])
+              for k, bus in (("lead", "voce"), ("pad", "music"))]
+    path.write_text(json.dumps(dict(schema=A.SCHEMA, bpm=120, bars=1, tracks=tracks, sounds={})))
+    t = np.arange(round(.8 * sr)) / sr
+    pad = .09 * np.cos(2 * np.pi * 250 * t)
+    for voice, expected in ((np.full_like(t, .1), []), (.1 + pad * ((t >= .2) & (t < .5)), [(.2, .5)]),
+                            (pad * np.where(t < .3, .19, 1), [(.3, .8)]), (pad[:round(.51 * sr)], [(0., .51)])):
+        for pre, post in ((0, 0), (.2, 0), (0, .2), (.127, .153)):
+            for name, signal in (("lead", voice), ("pad", pad[:len(voice)])):
+                data = np.pad(signal, (round(pre * sr), round(post * sr)))
+                sf.write(tmp_path / f"{name}.wav", data, sr, subtype="FLOAT")
+            result = vocal_finish(path)
+            if pre == post == 0:
+                original = result
+            assert result["voices"] == original["voices"]
+            assert result["backing"] == original["backing"]
+            assert [(round(p["start_s"] - pre, 3), round(p["end_s"] - pre, 3)) for p in result["phrases"]] == expected
+            cuts = [step["bars"] for p in result["proposals"] for step in p["append_inserts"]]
+            assert [(round(a * 2 - pre, 3), round(b * 2 - pre, 3)) for a, b in cuts] == expected
+
+
+def test_partial_hop_across_decode_boundary_preserves_internal_pause(tmp_path):
+    sr, hop = 8000, 160
+    signal = .1 * np.cos(2 * np.pi * 250 * np.arange(259 * hop + hop // 2) / sr)
+    signal[5 * hop:255 * hop] = 0
+    for pre, post in ((0, 0), (53, 917)):
+        path = tmp_path / "short.wav"
+        sf.write(path, np.pad(signal, (pre, post)), sr, subtype="FLOAT")
+        with sf.SoundFile(path) as f:
+            levels, width, _, leading, used = _envelope(f, 0, len(f))
+        assert (width, leading, used) == (hop, pre, len(signal))
+        assert len(levels) == 260 and not np.any(levels[5:255])
+        np.testing.assert_allclose(levels[[0, 255, 256, -1]], .005, rtol=1e-6)
 
 
 class VocalFinishTests(unittest.TestCase):

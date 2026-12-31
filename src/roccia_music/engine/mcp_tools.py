@@ -87,14 +87,16 @@ def register(server) -> None:
         return tool_result(analyze, arrangement_path, style, lyrics, voice_ids, backing_ids, bars)
 
     @server.tool()
-    def vocal_plugins(name: str | None = None, recipe: str | None = None) -> dict:
+    def vocal_plugins(name: str | None = None, recipe: str | None = None,
+                      role: Literal["lead", "adlib", "double", "backing", "fx"] | None = None) -> dict:
         """List installed voice and mastering processors. Pass an exact name for accepted units, ranges
         and an example step for vocal_produce. Use ZL Equalizer 2 for up to 24 static or dynamic bands.
-        Or use recipe="list" for creative vocal chains by role and genre, then recipe="<id>" for steps and
-        interchangeable tone, character and space blocks. Use only available processors. Preserve the dry take."""
-        if recipe is not None:
+        Use recipe="list" for creative chains. Add role only to that list if the vocal part is known.
+        Omit role for general advice. Use recipe="<id>" alone for steps, tone, character, space and optional
+        native swap availability. Check take, locks and existing processing separately. Preserve the dry take."""
+        if recipe is not None or role is not None:
             from .vocal_recipes import catalog as recipes
-            return tool_result(recipes, recipe, name)
+            return tool_result(recipes, recipe, name, role=role)
         from .voice_plugins import catalog
         return tool_result(catalog, name)
 

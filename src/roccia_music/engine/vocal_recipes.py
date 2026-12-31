@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-from ..core.errors import RocciaError
-from . import inserts, voice_plugins
+from ..core.errors import NotInstalled, RocciaError
+from . import inserts
 
 _BPM = 120
 _ORDER = ("tone", "character", "space")
@@ -93,20 +93,30 @@ def _describe(key, detail):
     # Native choices are explicit one-for-one substitutions, never extra stages.
     index = swap["number"] - 1
     swap.update(replaces=steps[index]["effect"], available=False)
-    if voice_plugins.locate(swap["processor"]) and result["available"]:
+    if result["available"]:
+        # Chain validation already checks availability and wraps the original processor error.
         try:
             inserts.chain([*steps[:index], swap["step"], *steps[index+1:]], _BPM)
             swap["available"] = True
         except RocciaError as error:
-            swap["reason"] = str(error)
+            if isinstance(error.__cause__, NotInstalled):
+                swap["reason"] = f"{swap['processor']} unavailable. Keep {swap['replaces']} at step {swap['number']}."
+            else:
+                swap["reason"] = str(error)
     return dict(**result, blocks=blocks, steps=deepcopy(steps), native_swap=swap)
 
 
-def catalog(recipe, name=None):
+def catalog(recipe, name=None, *, role=None):
     if name is not None:
         raise RocciaError("Choose either a processor name or a recipe")
+    if role is not None and recipe != "list":
+        raise RocciaError("Use role only with vocal_plugins(recipe='list')")
     if recipe == "list":
-        return dict(recipes=[_describe(key, False) for key in _RECIPES], validated_at_bpm=_BPM)
+        # Select before validating chains. Listing recipes never checks optional native swaps.
+        rows = [_describe(key, False) for key, item in _RECIPES.items() if role is None or item["role"] == role]
+        if not rows:
+            raise RocciaError("Unknown vocal role. Omit role for all recipes.")
+        return dict(recipes=rows, validated_at_bpm=_BPM)
     if not isinstance(recipe, str) or recipe not in _RECIPES:
         raise RocciaError("Unknown vocal recipe. Call vocal_plugins(recipe='list') for IDs.")
     return dict(**_describe(recipe, True), validated_at_bpm=_BPM, block_order=list(_ORDER),

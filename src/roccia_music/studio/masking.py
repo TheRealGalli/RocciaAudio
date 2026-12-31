@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+from collections import Counter
 from itertools import product
 
 import numpy as np
@@ -10,7 +11,7 @@ import soundfile as sf
 import soxr
 
 from ..core.audio import SR as MIX_SR
-from ..core.audio import resample
+from ..core.audio import _file_stamp, resample
 from ..core.dsp import pan
 from ..core.errors import RocciaError
 from ..engine import arrangement as A
@@ -20,11 +21,53 @@ from ..engine.vocal_layers import vocal_role, vocal_stem
 
 SR = 12000
 FRAME = SR // 10
+MIN_OVERLAP_MS = {"kick_bass": 30, "voice_backing": 150}
 BANDS = {"kick_bass": [(35, 75), (75, 125), (125, 180)], "voice_backing": [(1000, 1500), (1500, 2200), (2200, 3000)]}
 MAX_SECTIONS = 6
 MAX_PAIRS = 4  # per family
 MAX_EVENTS = 8192
 MAX_READ = 8  # seconds of source material per two-second window, including overlapping clips
+
+# Only blocked findings use this representation. Keep each row independently usable by studio_processors.
+_HELD_COLUMNS = ("goal", "focus", "competing", "section", "bars", "seconds", "band_hz",
+                 "focus_dbfs", "competing_dbfs", "overlap_ms", "spectral_overlap", "flags")
+
+
+def compact_findings(report):
+    """After review generation, shorten repeated keys without dropping or reordering any evidence."""
+    findings = report["findings"]
+    held = [i for i, row in enumerate(findings) if row.get("hold") and "audition" not in row
+            and all(key in row for key in _HELD_COLUMNS)]
+    if len(held) < 5:
+        return
+    report["held_mask_v1_columns"] = list(_HELD_COLUMNS)
+    for i in held:
+        row = findings[i]
+        # All guards and any future extra metadata stay visible by name.
+        item = {key: value for key, value in row.items() if key not in _HELD_COLUMNS}
+        item["held_mask_v1"] = [row[key] for key in _HELD_COLUMNS]
+        findings[i] = item
+
+
+def expand_held(row):
+    """Expand one compact finding without a cache, project lookup or another diagnosis."""
+    values = row["held_mask_v1"]
+    if (not isinstance(row.get("hold"), str) or not row["hold"].strip()
+            or not isinstance(values, list) or len(values) != len(_HELD_COLUMNS)
+            or any(key in row for key in _HELD_COLUMNS)):
+        raise RocciaError("Pass the complete held_mask_v1 finding with its original hold")
+    fields = dict(zip(_HELD_COLUMNS, values, strict=True))
+    if not isinstance(fields["goal"], str) or fields["goal"] not in BANDS:
+        raise RocciaError("Invalid held_mask_v1 goal. Repeat studio_diagnose for the saved version")
+    return {**fields, **{k: v for k, v in row.items() if k != "held_mask_v1"}}
+
+
+def check_audition_target(finding):
+    """The optional advice must belong to this competing track, even for equal measurements."""
+    trial = finding.get("audition")
+    if isinstance(trial, dict) and ("target" in trial or "text_from_v1" in trial):
+        if trial.get("target") != finding.get("competing"):
+            raise RocciaError("Mismatched audition target. Repeat studio_diagnose and use one current finding.")
 
 
 def _role(arr, t):
@@ -237,42 +280,77 @@ def _audio(path, track, clips, start, duration, sr=SR):
     return pan(out.T, track.get("pan", 0)).T * 10 ** (track.get("gain_db", 0) / 20)
 
 
-def _evidence(left, right, goal, start, bar):
-    """Hann-windowed mean stereo band powers and channel-aware spectral intersection in 100 ms frames."""
-    n = len(left) // FRAME
+def _features(audio, goal):
+    """Keep only per-band stereo features and the 10 ms activity gate, never decoded samples."""
+    n = len(audio) // FRAME
     if not n:
         return None
-    data = np.stack([left, right])[:, :n * FRAME].reshape(2, n, FRAME, 2)
-    power = (data ** 2).mean(axis=(2, 3))
-    # Signals that alternate inside a frame do not count as simultaneous.
-    sub = (data.reshape(2, n, 10, FRAME // 10, 2) ** 2).mean(axis=(3, 4))
-    common = np.all(sub > np.maximum(1e-6, power[:, :, None] * .03), axis=0).sum(axis=1)
+    data = audio[:n * FRAME].reshape(n, FRAME, 2)
+    squared = data ** 2
+    power = squared.mean(axis=(1, 2))
+    sub = squared.reshape(n, 10, FRAME // 10, 2).mean(axis=(2, 3))
+    active = sub > np.maximum(1e-6, power[:, None] * .03)
     window = np.hanning(FRAME)
-    spec = np.abs(np.fft.rfft(data * window[None, None, :, None], axis=2)) ** 2 / (FRAME * (window ** 2).sum())
+    spec = np.abs(np.fft.rfft(data * window[None, :, None], axis=1)) ** 2 / (FRAME * (window ** 2).sum())
     freq = np.fft.rfftfreq(FRAME, 1 / SR)
-    best = None
+    bands = []
     for low, high in BANDS[goal]:
-        part = spec[:, :, (freq >= low) & (freq < high)]
-        band = part.sum(axis=(2, 3))
-        norm = part / np.maximum(1e-20, band[:, :, None, None])
-        shared = np.minimum(norm[0], norm[1]).sum(axis=(1, 2))
-        strong = np.all(band >= np.maximum(1e-5, power * .015), axis=0)
+        part = spec[:, (freq >= low) & (freq < high)]
+        band = part.sum(axis=(1, 2))
+        norm = part / np.maximum(1e-20, band[:, None, None])
+        bands.append((band, norm, band >= np.maximum(1e-5, power * .015)))
+    return active, bands
+
+
+def _evidence(left, right, goal, start, bar):
+    """Compare two sets of aligned features. Alternating sources inside a frame do not count."""
+    if left is None or right is None:
+        return None
+    common = (left[0] & right[0]).sum(axis=1)
+    best = None
+    for (low, high), first, second in zip(BANDS[goal], left[1], right[1], strict=True):
+        band = np.stack([first[0], second[0]])
+        shared = np.minimum(first[1], second[1]).sum(axis=(1, 2))
+        strong = first[2] & second[2]
         paired = strong & (shared >= .45) & (common >= 3) & (band[1] >= band[0] * .25)
         for a, b in np.flatnonzero(np.diff(np.r_[False, paired, False])).reshape(-1, 2):
             overlap = int(common[a:b].sum()) * 10
-            if overlap < (30 if goal == "kick_bass" else 150):
+            if overlap < MIN_OVERLAP_MS[goal]:
                 continue
             score = float((np.min(band[:, a:b], axis=0) * shared[a:b]).sum())
             if best and best[0] >= score:
                 continue
             levels = 10 * np.log10(band[:, a:b].mean(axis=1))
             span = [start + a / 10, start + b / 10]
+            # Use the same origin and stride as _audio. Rounding for display can
+            # otherwise pull an adjacent placement into this half-open interval.
+            origin = round(start * MIX_SR)
+            step = FRAME * (MIX_SR // SR)
+            bounds = ((origin + int(a) * step) / MIX_SR, (origin + int(b) * step) / MIX_SR)
             best = score, dict(band_hz=[low, high], focus_dbfs=round(float(levels[0]), 1),
                                competing_dbfs=round(float(levels[1]), 1), overlap_ms=overlap,
                                spectral_overlap=round(float(shared[a:b].mean()), 2),
                                seconds=[round(float(t), 4) for t in span], bars=[round(float(t / bar), 4) for t in span],
-                               flags=["possible_masking"])
+                               flags=["possible_masking"]), bounds
     return best
+
+
+def _within_quiet_excerpt(row, clips, seconds):
+    """Map this finding back to source time, including repeated or trimmed placements."""
+    lo, hi = seconds
+    start = row["start_s"]
+    stop = start + row["duration_s"]
+    found = False
+    for onset, end, skip, speed, gain in clips:
+        a, b = max(lo, onset), min(hi, end)
+        if not gain or b <= a:
+            continue
+        # Source start and duration are rounded to four decimals. A distinct
+        # overlapping phrase cannot be classified from this excerpt alone.
+        if skip + (a - onset) * speed < start - .0002 or skip + (b - onset) * speed > stop + .0002:
+            return False
+        found = True
+    return found
 
 
 def context(arr, paths, rows):
@@ -286,10 +364,29 @@ def context(arr, paths, rows):
             roles.setdefault(_role(arr, track), []).append(tid)
             tracks[tid] = track
     holds = {row["id"]: row["hold"] for row in rows if row.get("hold")}
+    quiet = {row["id"]: row for row in rows if "gated_or_silent" in row.get("flags", [])}
     findings, pairs, skipped = [], [], set()
+
+    def features(tid, goal, start, duration, reuse):
+        if not reuse:
+            return _features(_audio(paths[tid], tracks[tid], clips[tid], start, duration), goal)
+        stamp = _file_stamp(paths[tid])
+        key = tid, goal, start, duration, stamp
+        if key not in cache:
+            value = _features(_audio(paths[tid], tracks[tid], clips[tid], start, duration), goal)
+            if stamp != _file_stamp(paths[tid]):
+                raise ValueError("Source changed during masking check")
+            # At most three windows per section for one reusable part, ~1.2 MB at 12 kHz.
+            if len(cache) < MAX_SECTIONS * 3:
+                cache[key] = value
+            return value
+        return cache[key]
+
     for goal in BANDS:
         a, b = goal.split("_")
         members = product(roles.get(a, []), roles.get(b, []))
+        cache = {}
+        reuse = (len(roles.get(b, [])) > 1, len(roles.get(a, [])) > 1)
         for i, ids in enumerate(members):
             if i >= MAX_PAIRS:
                 limited = True
@@ -297,30 +394,56 @@ def context(arr, paths, rows):
             pair = dict(goal=goal, focus=ids[0], competing=ids[1])
             checks = dict(**pair, windows=0)
             pairs.append(checks)
+            first_finding = len(findings)
             try:
                 for tid in ids:
                     if tid not in clips:
                         info = sf.info(paths[tid])
                         clips[tid] = sorted(_clips(arr, tracks[tid], info.frames / info.samplerate))
+                # At most three windows per section. Preserve named findings even when
+                # two sections request the same audio, but count each measured span once.
+                plan = []
                 for section in sections:
-                    best = None
                     lo, hi = (v * bar for v in section["bars"])
-                    for start, duration in _windows(clips[ids[0]], clips[ids[1]], lo, hi):
-                        audio = [_audio(paths[tid], tracks[tid], clips[tid], start, duration) for tid in ids]
-                        checks["windows"] += 1
-                        result = _evidence(*audio, goal, start, bar)
+                    plan.append(list(_windows(clips[ids[0]], clips[ids[1]], lo, hi)))
+                uses = Counter(window for windows in plan for window in windows)
+                measured = set()
+                for section, windows in zip(sections, plan, strict=True):
+                    best = None
+                    for start, duration in windows:
+                        # _features only sees whole frames. A shorter probe cannot meet the gate.
+                        frames = round(duration * SR) // FRAME
+                        if frames * FRAME * 1000 < MIN_OVERLAP_MS[goal] * SR:
+                            limited = True
+                            continue
+                        repeated = uses[start, duration] > 1
+                        pair_features = [features(tid, goal, start, duration, shared or repeated)
+                                         for tid, shared in zip(ids, reuse, strict=True)]
+                        measured.add((round(start * MIX_SR), frames))
+                        checks["windows"] = len(measured)
+                        result = _evidence(*pair_features, goal, start, bar)
                         if result and (not best or result[0] > best[0]):
                             best = result
                     if best:
-                        evidence = dict(**pair, section=section["name"], **best[1])
+                        score, reading, bounds = best
+                        evidence = dict(**pair, section=section["name"], **reading)
                         blocked = {tid: holds[tid] for tid in ids if tid in holds}
+                        for tid in ids:
+                            if tid in quiet and _within_quiet_excerpt(quiet[tid], clips[tid], bounds):
+                                blocked.setdefault(tid, "check_source_first")
+                                if "gated_or_silent" not in evidence["flags"]:
+                                    evidence["flags"].append("gated_or_silent")
                         if blocked:
                             evidence["hold"] = "review_pair_before_processing"
                             evidence["holds"] = blocked
-                        findings.append((best[0], evidence))
+                        findings.append((score, evidence))
             except (OSError, ValueError, RuntimeError, RocciaError, OverflowError):
                 skipped.update(ids)
                 checks["partial"] = True
+                # A later read can fail after earlier sections yielded evidence. The audition
+                # recheck requires a complete pair. Keep the measurements but hold this pair only.
+                for _, evidence in findings[first_finding:]:
+                    evidence.update(partial=True, hold="review_pair_before_processing")
     findings.sort(key=lambda item: -item[0])
     return dict(sections=sections, pairs=pairs, findings=[row for _, row in findings], limited=limited,
                 partial_tracks=sorted(skipped), scope="12 kHz dry estimates with score gains, balance, pitch and fades. "

@@ -118,6 +118,7 @@ def _checked_pair(root, base, arr, track, finding, apply_bars, seconds):
     ids = [finding.get("focus"), track]
     _require(isinstance(ids[0], str) and ids[0] and ids[0] != track and track == finding.get("competing"),
              "Only audition the competing track against its original focus")
+    aligned.check_audition_target(finding)
     _require(seconds is None and (apply_bars is None or apply_bars == finding.get("bars")),
              "Masking uses only the detected song bars. Omit source_seconds and any different apply_bars.")
     score = arrangement.load(arr, str(root))
@@ -129,7 +130,7 @@ def _checked_pair(root, base, arr, track, finding, apply_bars, seconds):
         _require(path and not path.resolve().is_relative_to(root / "references"), "Choose a project or library source")
         paths[row["id"]] = path
     stamps = {path: _source_stamp(path) for path in paths.values()}
-    report = diagnosis.diagnose(root, base, ids)
+    report = diagnosis._diagnose_saved(root, base, ids, pair_only=True)
     context = report["context"]
     _require(report["fingerprint"] == _hash(arr) and not context["partial_tracks"], "Recheck the saved pair and version")
     fields = ("goal", "focus", "competing", "section", "band_hz", "bars", "seconds",

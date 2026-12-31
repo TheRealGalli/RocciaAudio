@@ -7,6 +7,7 @@ from ..core import plugins
 from ..core.errors import RocciaError
 from ..core.toolkit import tool_result
 from ..engine import inserts, voice_plugins
+from ..engine.vocal_finish import RESONANCE_MIN_DB, VOCAL_SPREAD_DB
 from ..fx import vocal
 from ..fx.inserts import CONTROLS, VST
 
@@ -111,6 +112,46 @@ def _number(value):
     return type(value) in (float, int) and -1e9 < value < 1e9
 
 
+def _consistent_pair_time(evidence):
+    """Check one reported passage without assuming the default BPM is the project's tempo."""
+    if "seconds" not in evidence:
+        return True
+    seconds = evidence["seconds"]
+    if not (isinstance(seconds, list) and len(seconds) == 2 and all(_number(v) for v in seconds)
+            and 0 <= seconds[0] < seconds[1]):
+        return False
+    # Masking reports both coordinates rounded to four decimals.
+    half_step = .00005
+    start, stop = seconds
+    if evidence["overlap_ms"] / 1000 > stop - start + 2 * half_step + 1e-9:
+        return False
+    bars = evidence.get("bars")
+    if bars is None:
+        return True
+    # Both endpoints must admit the same seconds per bar. Cross multiply to include bar zero.
+    first, last = bars
+    tolerance = half_step * (first + last + start + stop)
+    return abs(start * last - stop * first) <= tolerance + 1e-9
+
+
+def _consistent_vocal_flags(evidence, flags):
+    """A measured Studio source carries the readings behind its flags. Manual hints may omit them."""
+    source = evidence.get("status") == "measured" and "id" in evidence
+    if "vocal_level_range" in flags and (source or "active_spread_db" in evidence):
+        spread = evidence.get("active_spread_db")
+        if not _number(spread) or spread <= VOCAL_SPREAD_DB:
+            return False
+    if "possible_resonance" in flags and (source or "resonance_db" in evidence):
+        # Unlike spread, resonance is rounded after the detector applies its threshold.
+        excess = evidence.get("resonance_db")
+        if not _number(excess) or excess < RESONANCE_MIN_DB:
+            return False
+        hz = evidence.get("resonance_hz")
+        if source and (not _number(hz) or not 20 <= hz <= 20000):
+            return False
+    return True
+
+
 def _decision(goal, role, evidence, protected):
     # Refuse to stack effects even when a caller pastes a whole inspection row.
     guarded = ("protected", "hold", "holds", "locks", "locked", "muted", "printed", "inserts", "automation", "eq", "auto",
@@ -130,13 +171,16 @@ def _decision(goal, role, evidence, protected):
         raise RocciaError("evidence.flags must be a list of strings")
     if evidence.get("status", "measured") not in ("measured", "matched_score"):
         return goal, "check_source_first"
+    if not _consistent_vocal_flags(evidence, flags):
+        return goal, "check_source_first"
     if any(evidence.get(k) is not None and (not _number(evidence[k]) or evidence[k] > threshold)
            for k, threshold in (("sample_peak_dbfs", 0), ("true_peak_db", .05), ("full_scale_frames", 2))):
         return goal, "check_source_first"
     if any(evidence.get(k) is not None and (not _number(evidence[k]) or evidence[k] < threshold)
            for k, threshold in (("mono_vs_stereo_db", -4), ("correlation", .2))):
         return goal, "check_source_first"
-    if set(flags) & {"possible_clipping", "intersample_peak", "mono_loss", "low_correlation", "gated_or_silent", "above_ceiling"}:
+    if set(flags) & {"possible_clipping", "intersample_peak", "mono_loss", "low_correlation", "check_dc",
+                     "gated_or_silent", "above_ceiling"}:
         return goal, "check_source_first"
     if goal == "auto":
         if "vocal_level_range" in flags and role in _VOICES:
@@ -155,7 +199,7 @@ def _decision(goal, role, evidence, protected):
         return goal, "choose_an_isolated_part"
     if goal in {"width", "double"} and role in {"kick", "bass", "sub"}:
         return goal, "keep_low_end_centered"
-    if goal in {"width", "mono_bass"} and evidence.get("channels") == 1:
+    if goal in {"width", "mono_bass"} and (evidence.get("channels") == 1 or evidence.get("identical_channels") is True):
         return goal, "no_stereo_side_signal"
     if goal == "resonance":
         f = evidence.get("resonance_hz")
@@ -182,9 +226,64 @@ def _decision(goal, role, evidence, protected):
                 and isinstance(band, list) and len(band) == 2
                 and all(_number(v) for v in band) and low <= band[0] < band[1] <= high
                 and all(_number(evidence.get(k)) for k in ("focus_dbfs", "competing_dbfs", "overlap_ms"))
-                and evidence["overlap_ms"] >= min_overlap and evidence["competing_dbfs"] >= evidence["focus_dbfs"] - 6.1):
+                and evidence["overlap_ms"] >= min_overlap and evidence["competing_dbfs"] >= evidence["focus_dbfs"] - 6.1
+                and _consistent_pair_time(evidence)):
             return goal, "check_pair_in_context"
     return goal, None
+
+
+PAIR_SCOPE = "Listen in the flagged bars. Test only on this passage if masking is audible."
+
+
+def _pair_context(role, lo, hi):
+    return f"Try the cut on {role} only during the {lo}–{hi} Hz overlap. Check both parts together before keeping it."
+
+
+def _description(goal, name, context):
+    use, risk = _GUIDE[name]
+    if name == ZL and goal in _PAIR:
+        risk = "This dynamic band responds to the selected part itself. Check for dips outside the overlap."
+    if goal == "trim":
+        risk = "Check pre-match levels. Equal-loudness audition cancels a pure trim. Clipped audio cannot be recovered."
+    return dict(reason=f"{context} {use}", pitfall=risk)
+
+
+def _pair_audition(goal, row, name):
+    context = _pair_context(_PAIR[goal][0], *row["band_hz"])
+    return dict(processor=name, native=name == ZL, **_description(goal, name, context),
+                target=row["competing"], scope=PAIR_SCOPE)
+
+
+def compact_auditions(findings):
+    """Share exact, reconstructible prose only. Indices always address an earlier full finding."""
+    seen = {}
+    for i, row in enumerate(findings):
+        trial = row.get("audition")
+        if not trial or row.get("hold") or row.get("holds") or trial.get("processor") not in ("eq", ZL):
+            continue
+        if trial != _pair_audition(row["goal"], row, trial["processor"]):
+            continue
+        key = trial["reason"], trial["pitfall"], trial["scope"]
+        if key not in seen:
+            seen[key] = i
+        else:
+            row["audition"] = dict(processor=trial["processor"], native=trial["native"],
+                                   target=trial["target"], text_from_v1=seen[key])
+
+
+def _expand_audition(goal, row):
+    """Rebuild a standalone finding from its own validated band, role and original processor."""
+    from .masking import check_audition_target
+
+    check_audition_target(row)
+    trial = row.get("audition")
+    if not isinstance(trial, dict) or "text_from_v1" not in trial:
+        return row
+    index, name = trial["text_from_v1"], trial.get("processor")
+    if (type(index) is not int or index < 0 or name not in ("eq", ZL) or trial.get("native") is not (name == ZL)
+            or len(trial) != 4):
+        raise RocciaError("Pass the complete compact audition from studio_diagnose")
+    return {**row, "audition": _pair_audition(goal, row, name)}
 
 
 def _options(goal, role, e, bpm):
@@ -205,7 +304,7 @@ def _options(goal, role, e, bpm):
             f = math.sqrt(lo * hi)
             diff = e["competing_dbfs"] - e["focus_dbfs"]
             band = dict(hz=round(f, 1), db=-1.5 if diff > 3 else -1, q=round(min(4, f / (hi - lo)), 2))
-            why = f"Try the cut on {role} only during the {lo}–{hi} Hz overlap. Check both parts together before keeping it."
+            why = _pair_context(role, lo, hi)
         elif goal == "resonance":
             band = dict(hz=e["resonance_hz"], db=-1.5, q=3)
             why = "Confirm the same peak on different notes before keeping this narrow cut."
@@ -277,7 +376,7 @@ def _options(goal, role, e, bpm):
     return "Check input headroom." if goal == "trim" else "Compare against bypass at matched volume.", choices[goal]
 
 
-def recommend(goal="auto", *, role="track", evidence=None, protected=False, bpm=120, limit=3):
+def recommend(goal="auto", *, role="track", evidence=None, protected=False, bpm=120, limit=3, probe=None):
     """Return mutually exclusive, dry-validated candidates suitable for studio_audition."""
     if goal not in GOALS or not isinstance(role, str) or not role.strip() or len(role) > 60:
         raise RocciaError(f"Provide a role and a goal from {GOALS}")
@@ -286,6 +385,9 @@ def recommend(goal="auto", *, role="track", evidence=None, protected=False, bpm=
     if type(protected) is not bool or not _number(bpm) or bpm <= 0 or type(limit) is not int or not 1 <= limit <= 3:
         raise RocciaError("Use a boolean protected, positive bpm and integer limit 1..3")
     role, evidence = role.strip().lower(), evidence or {}
+    if "held_mask_v1" in evidence:
+        from .masking import expand_held
+        evidence = expand_held(evidence)
     if role == "track" and isinstance(evidence.get("role"), str) and evidence["role"].strip():
         role = evidence["role"].strip().lower()
         if len(role) > 60:
@@ -298,18 +400,25 @@ def recommend(goal="auto", *, role="track", evidence=None, protected=False, bpm=
     ranked, candidates = [], []
     result = dict(goal=goal, role=role, rendered=False, hold=hold, recommendations=ranked, candidates=candidates)
     if hold:
+        if (evidence.get("goal") == "voice_backing" and isinstance(evidence.get("flags"), list)
+                and "gated_or_silent" in evidence["flags"]):
+            result["scope"] = ("Check the quiet vocal excerpt and its placement before changing the backing. "
+                               "Keep all holds. Choose an eligible finding on an active phrase.")
         return result
     if goal in _PAIR:
         bars = evidence.get("bars")
         if isinstance(bars, list) and len(bars) == 2 and all(_number(v) for v in bars) and 0 <= bars[0] < bars[1] <= 1e6:
             result["apply_bars"] = list(bars)
         if evidence.get("competing") and evidence.get("focus"):
-            result.update(track=evidence["competing"], masking=evidence)
-        result["scope"] = ("Use the complete studio_diagnose finding as masking in studio_audition on the competing track. "
-                           "Check the flagged bars with both parts audible before saving.")
+            result.update(track=evidence["competing"], masking=_expand_audition(goal, evidence))
+            result["scope"] = "Pass track and masking to studio_audition. Check both parts in the flagged bars before saving."
+        else:
+            result["scope"] = "Get a studio_diagnose finding for both tracks before auditioning the competing part."
     context, choices = _options(goal, role, evidence, bpm)
+    if probe is None:
+        probe = available
     for name, params in choices:
-        if not available(name):
+        if not probe(name):
             continue
         native = name in NATIVE
         step = dict(effect="plugin", params=dict(name=name, **params)) if native else dict(effect=name, params=params)
@@ -323,12 +432,7 @@ def recommend(goal="auto", *, role="track", evidence=None, protected=False, bpm=
             inserts.chain([step], bpm)
         except RocciaError:
             continue  # e.g. delay too long for this tempo
-        use, risk = _GUIDE[name]
-        if name == ZL and goal in _PAIR:
-            risk = "This dynamic band responds to the selected part itself. Check for dips outside the overlap."
-        if goal == "trim":
-            risk = "Check pre-match levels. Equal-loudness audition cancels a pure trim. Clipped audio cannot be recovered."
-        ranked.append(dict(processor=name, native=native, reason=f"{context} {use}", pitfall=risk, steps=[step]))
+        ranked.append(dict(processor=name, native=native, **_description(goal, name, context), steps=[step]))
         candidates.append(dict(label=name, steps=[step]))
         if len(ranked) == limit:
             break
@@ -337,12 +441,20 @@ def recommend(goal="auto", *, role="track", evidence=None, protected=False, bpm=
     return result
 
 
-def advise(goal="auto", role="track", evidence=None, protected=False, bpm=120, limit=3, name=None):
+def advise(goal="auto", role="track", evidence=None, protected=False, bpm=120, limit=3, name=None, *, compact=False):
     if name is not None:
         return dict(rendered=False, detail=describe(name))
     result = recommend(goal, role=role, evidence=evidence, protected=protected, bpm=bpm, limit=limit)
+    if compact:
+        # Candidates are the exact studio_audition input. Only omit the duplicate in the explanation.
+        for row in result["recommendations"]:
+            del row["steps"]
     if result["hold"] == "no_clear_need":
         result.update(native={n: available(n) for n in NATIVE}, internal=list(_INTERNAL), goals=list(GOALS))
+    elif result["hold"] == "check_pair_in_context":
+        result["scope"] = "Repeat studio_diagnose on the selected version. Use one eligible finding from the intended section."
+    elif result["hold"] == "check_source_first":
+        result["scope"] = "Check the original source. Repeat studio_diagnose on the selected version before choosing a processor."
     result.setdefault("scope", "Local discovery and parameter checks only. Compare candidates individually with studio_audition "
                       "at matched level. Check the full mix after rendering.")
     return result
@@ -351,10 +463,16 @@ def advise(goal="auto", role="track", evidence=None, protected=False, bpm=120, l
 def register(server):
     @server.tool()
     def studio_processors(goal: str = "auto", role: str = "track", evidence: dict | None = None,
-                          protected: bool = False, bpm: float = 120, limit: int = 3, name: str | None = None) -> dict:
+                          protected: bool = False, bpm: float = 120, limit: int = 3, name: str | None = None,
+                          compact: bool = False) -> dict:
         """List local processors. Pass name for controls and caveats. Pass a goal and source role for ranked
         alternatives, or auto with a studio_diagnose row. Set protected for locked/printed material.
-        For masking pass the complete context.findings entry. Reuse its returned track and masking in studio_audition.
-        Uses supplied context only. No audio or edits.
-        Pass candidates directly to studio_audition."""
-        return tool_result(advise, goal, role, evidence, protected, bpm, limit, name)
+        For evidence use one row from sources or context.findings. Omit only audition to avoid repeating advice.
+        Whole rows still work. Keep flags and holds. Compact held_mask_v1 entries remain blocked.
+        For check_source_first recheck the selected take. Keep vocal flags with their original measurements.
+        For an eligible pair reuse the returned track and masking in studio_audition.
+        Pair times must agree. On check_pair_in_context repeat studio_diagnose on the selected version.
+        Uses supplied context only. Cannot verify version identity. No audio or edits.
+        Pass candidates directly to studio_audition. With compact=true read steps only in candidates[i].
+        recommendations[i].processor matches candidates[i].label. Order and settings stay unchanged."""
+        return tool_result(advise, goal, role, evidence, protected, bpm, limit, name, compact=compact)
