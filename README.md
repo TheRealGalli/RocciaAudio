@@ -26,7 +26,7 @@
   <a href="CREDITS.md"><b>Credits</b></a>
 </p>
 
-# Roccia Audio · 0.15.2
+# Roccia Audio · 0.15.3
 
 **Your AI plays the instruments. You can change every note.**
 
@@ -35,7 +35,7 @@ Claude or another MCP client writes a score you can edit. Your computer plays it
 instruments and synthesizers, mixes the tracks and masters the version you choose.
 
 **[Try Studio](https://rocciamcp.com/)** · **[Download Roccia MCP with Audio](https://rocciamcp.com/Roccia%20MCP.zip)** ·
-[Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.2/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
+[Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.3/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
 
 For example, this line places two claps in the score.
 
@@ -45,7 +45,7 @@ For example, this line places two claps in the score.
 
 Change `12` to `13` and that clap lands one sixteenth later. The rest of the arrangement stays where it was.
 
-**[New in 0.15.2](CHANGELOG.md)** · [Convert live Vision contacts](docs/contacts.md) to editable tracks.
+**[Audio 0.15.3](CHANGELOG.md)** · [Convert live Vision contacts](docs/contacts.md) to editable tracks.
 
 Filter seven [vocal chains](skill/roccia-music/references/vocals.md)
 by role, from lead to ad-lib. Check a quiet phrase before cutting its backing and catch silent channels

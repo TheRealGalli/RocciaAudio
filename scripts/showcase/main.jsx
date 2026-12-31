@@ -4,7 +4,7 @@ import {createPlayer,duration} from './loops.js';
 import {galaxy} from './galaxy.js';
 import {planet} from './planet.js';
 
-import { archive, github, installation, showGuide, soundSelection } from '../../src/roccia_music/studio/web/js/portal.js';
+import { archive, github, modules, installation, showGuide, soundSelection } from '../../src/roccia_music/studio/web/js/portal.js';
 import { t, language } from '../../src/roccia_music/studio/web/js/lingua.js';
 import { mobileHeader } from '../../src/roccia_music/studio/web/js/intro.js';
 
@@ -259,6 +259,7 @@ function App({root,desktop}) {
           <p>{t('In Roccia MCP vedi le note apparire in diretta mentre la tua AI compone. Prova gli strumenti in Costellazione, registra la voce e salva le versioni che ti piacciono.','Watch the notes appear as your AI writes. Swap instruments in Constellation, record your vocals and save the versions you like.')}</p>
           <p>{t('Sul computer scarica Roccia MCP sulla Scrivania. Copia la richiesta nella chat di un’AI con accesso ai file e al terminale. Apri la stessa cartella in Chrome o Edge.','Download Roccia MCP to your Desktop. Paste the prompt into an AI chat with file and terminal access. Open the same folder in Chrome or Edge.')}</p>
           <a className="sc-cta" href={archive} download="Roccia MCP.zip">{t('Scarica ZIP','Download ZIP')}　↓</a>
+          <p><a href={modules} rel="noopener noreferrer" target="_blank">{t('Tutti i moduli','All modules')} · Audio + Vision ↗</a></p>
           <Prompt key={which} genre={genre}/>
         </div>
       </div>
