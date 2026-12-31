@@ -1,6 +1,6 @@
 # Timing and motion
 
-Audio can preview timing independently. Vision is a separate private module for authorised users.
+Audio can preview timing independently. Vision is a separate module. Confirm the destination before transferring timing.
 For a handoff, check that the intended `Roccia Vision/` sits beside `Roccia Audio/`, or verify
 the explicit `VISIONS_HOME` project directory or `ROCCIA_VISION_DIR` engine path. Never write
 into a guessed project. Share the song and scene IDs, saved version, timing hash and AV revision

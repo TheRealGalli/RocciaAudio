@@ -31,7 +31,7 @@ utility makes a single HTML file for offline checks.
 
 Follow the [portal build instructions](https://github.com/TheRealGalli/roccia-mcp#readme) to assemble
 `Roccia MCP.zip` from the reviewed Audio archive. The shared ZIP includes the common entry files and
-`Roccia MCP/Roccia Audio/`. Vision stays private. Never include a user installation, personal
+`Roccia MCP/Roccia Audio/`. Keep Vision in its own distribution. Never include a user installation, personal
 recordings, projects, timing maps, local indexes or private modules in the public build.
 
 Point `SHOWCASE_ROOT` at a **staged portal site** containing the browser assets and shared ZIP.

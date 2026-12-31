@@ -3,7 +3,7 @@
 The short version for AIs is [AGENTS.md](../AGENTS.md). This page has the details for every client and OS.
 
 Roccia Audio powers music production in [Roccia MCP](https://rocciamcp.com/). It works independently
-of Roccia Vision, which remains a separate private module for authorised AI clients.
+of [Roccia Vision](https://rocciamcp.com/modules.html#vision), a separate module for 3D design and animation.
 The browser demo works without installation. A full Audio installation uses about 8 GB.
 
 | part | size | how it arrives |

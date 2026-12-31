@@ -19,8 +19,8 @@ Preserve supplied names, existing titles, lyrics, IDs and paths.
 
 ## Timing for a visual project
 
-Roccia Audio works independently. Roccia Vision is a private module available separately through
-an AI client such as Claude. Preview timing for the selected saved version with `studio_av_score`.
+Roccia Audio works independently. Use [Roccia Vision](https://rocciamcp.com/modules.html#vision) separately or
+open both modules in an AI client such as Claude. Preview timing for the selected saved version with `studio_av_score`.
 For an authorised handoff, follow `guide(topic="av-controls")` and check the target project ID,
 version and AV revision. Keep timing maps private and separate from the shared installation files.
 

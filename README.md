@@ -1,4 +1,12 @@
-# Roccia Audio · 0.15.1
+<p align="center">
+  <a href="https://rocciamcp.com/modules.html#audio"><img src=".github/roccia-audio.jpg" width="100%" alt="Roccia Audio · a green waveform spirals into a vinyl record"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/TheRealGalli/roccia-mcp"><b>Roccia MCP</b></a> &nbsp; / &nbsp;
+  <b>Audio</b> &nbsp; · &nbsp; <a href="https://rocciamcp.com/modules.html#vision">Vision</a> &nbsp; · &nbsp;
+  <a href="https://rocciamcp.com/">Open Studio ↗</a>
+</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache%202.0-2bb24c?style=for-the-badge" alt="License: Apache 2.0"></a>
@@ -17,6 +25,8 @@
   <a href="#free-and-open"><b>Free and open</b></a> ·
   <a href="CREDITS.md"><b>Credits</b></a>
 </p>
+
+# Roccia Audio · 0.15.1
 
 **Your AI plays the instruments. You can change every note.**
 
@@ -182,8 +192,8 @@ For repeated instructions, `project_commands` can save your preferences locally 
 To check timing without rendering, use `studio_av_score` with `action="preview"` and `controls="score"`.
 Use `track_signals` for separate impulses from individual written parts and `controls="mix"` for
 measurements from an existing, matching master. [The timing guide](skill/roccia-music/references/av-controls.md)
-explains how to share a saved version’s timing with Roccia Vision. Vision is a private,
-separately installed module for authorised users working through an AI client such as Claude.
+explains how to share a saved version’s timing with [Roccia Vision](https://rocciamcp.com/modules.html#vision).
+Place the two modules side by side in Roccia MCP and open the parent folder in Claude or another MCP client.
 Audio runs independently. This download contains no Vision files.
 
 ## Find a synth by sound

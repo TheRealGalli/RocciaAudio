@@ -20,7 +20,7 @@ The **Audio folder** is the parent of `motore/`. Resolve every path below from t
   paths and confirm the intended one before writing **(ask)**. Never merge libraries or projects.
   Inspect incomplete installations before resuming them. Never clone over existing files.
 - On a fresh machine, use the actual Desktop location, normally `~/Desktop/Roccia MCP/Roccia Audio`.
-  Create only Audio. Vision is private, separate and unnecessary for music production.
+  Create only Audio. Vision is separate and unnecessary for music production.
 
 - `motore/` contains this repository, its Python environment, packs and library index.
 - `progetti/<slug>/` contains one song. Keep project.json, arrangements, compose, parts, renders and export there.
