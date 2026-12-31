@@ -124,7 +124,7 @@ async function run(page) {
   await row('idea').waitFor();
 
   // Inside the versions page the only version is protected, but the explicit
-  // project action can still remove the whole project after confirmation.
+  // project action can still archive the whole project after confirmation.
   const options=row('aria').locator('.av-opzioni');
   if(await options.getAttribute('aria-expanded')==='true') await row('aria').locator('.av-brano').click();
   await options.click();
@@ -147,16 +147,9 @@ async function run(page) {
   await confirm('Aria');
   await row('idea').waitFor();
   assert.equal(await page.locator('#avvio .av-brano').count(),2);
-  const {aria,stella,idea,appunti}=before.songs;
-  const {library}=before;
-  const first=await inventory(page);
-  assert.deepEqual(first.songs,{stella,idea,appunti});
-  assert.deepEqual(Object.values(first.trash),[aria]);
-
-  // A move method can be visible on local directories without being usable.
-  await page.evaluate(()=>{ Object.defineProperty(FileSystemDirectoryHandle.prototype,'move',{value:async()=>{
-    throw new DOMException("Failed to execute 'move' on 'FileSystemHandle': Failed to perform Safe Browsing check.",'AbortError');
-  }}); });
+  assert.deepEqual(await inventory(page),before);
+  await page.locator('[data-audio-archive] summary').click();
+  await page.locator('[data-az=ripristina-progetto][data-p="progetti/aria"]').waitFor();
   await row('stella').locator('.av-brano').click();
   await page.locator('.av-storia .av-versione').click();
   await page.locator('#avvio').waitFor({state:'hidden'});
@@ -167,10 +160,7 @@ async function run(page) {
   await row('idea').waitFor();
   assert.equal(await page.locator('#avvio .av-brano').count(),1);
   const remaining=await inventory(page);
-  assert.deepEqual(remaining.songs,{idea,appunti});
-  assert.equal(Object.keys(remaining.trash).length,2);
-  assert.deepEqual(Object.values(remaining.trash).filter(t=>t.parts?.['tick.wav']),[stella]);
-
+  assert.deepEqual(remaining,before);
   // An empty project with a saved voice idea has no version picker.
   await row('idea').locator('.av-brano').click();
   await page.locator('.hud-trash-project[data-trash-project]').click();
@@ -181,25 +171,22 @@ async function run(page) {
   await row('idea').waitFor();
   await swipe(page,row('idea'));
   await confirm('Idea');
-  const empty=page.locator('#avvio .king-linked');
-  await empty.waitFor();
-  assert.equal(await page.locator('.king-location,.av-brano').count(),0);
-  const after=await inventory(page);
-  assert.deepEqual(after.songs,{appunti});
-  assert.deepEqual(after.library,library);
-  const trash=Object.values(after.trash);
-  assert.equal(trash.length,3);
-  assert.deepEqual(trash.filter(entry=>entry.parts?.['tick.wav']),[stella]);
-  assert.deepEqual(trash.filter(entry=>entry.references),[idea]);
-  assert.deepEqual(trash.filter(entry=>entry.renders),[aria]);
-
-  // A fresh scan may not surface the project manifests in the recycle bin.
+  const archive=page.locator('[data-audio-archive] summary');
+  await archive.waitFor();
+  assert.equal(await page.locator('#avvio .av-brano').count(),0);
+  assert.deepEqual(await inventory(page),before);
   await page.reload();
-  await empty.waitFor();
-  assert.equal(await page.locator('.king-location,.av-brano').count(),0);
-  assert.deepEqual(await inventory(page),after);
+  await archive.waitFor();
+  assert.equal(await page.locator('#avvio .av-brano').count(),0);
+  for(const name of ['aria','stella','idea']){
+    await archive.click();
+    await page.locator('[data-az=ripristina-progetto][data-p="progetti/'+name+'"]').click();
+    await row(name).waitFor();
+  }
+  assert.equal(await page.locator('#avvio .av-brano').count(),3);
+  assert.deepEqual(await inventory(page),before);
   assert.deepEqual(errors,[]);
-  console.log('Studio project trash OK — swipe, cancel, versions, actions, voice idea, complete backup and reload');
+  console.log('Studio in-place archive OK — swipe, cancel, versions, actions, voice idea, reload and restore with identical project bytes');
 }
 
 (async()=>{

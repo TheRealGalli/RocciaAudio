@@ -88,6 +88,10 @@ def check_archive(archive, label, tracked):
             raise SystemExit(f"Inaccessible workspace directory: {name!r}")
         seen.add(key)
         if starter:
+            if starter == WORKSPACE + AUDIO and name == WORKSPACE + "Roccia Vision/":
+                if not item.is_dir() or item.file_size:
+                    raise SystemExit(f"Non-empty Vision placeholder in {label}")
+                continue
             if name in portal:
                 continue
             if not name.startswith(starter):

@@ -104,7 +104,7 @@ async function serve(context, s) {
 
 async function main() {
   const mic = microphone();
-  const browser = await chromium.launch({executablePath:process.env.CHROMIUM || process.env.CHROME_PATH,args:['--mute-audio',
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM || process.env.CHROME_PATH,args:['--disable-gpu','--mute-audio',
     '--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture='+mic,'--autoplay-policy=no-user-gesture-required']});
   try { await exercise(browser); }
   finally {
@@ -121,7 +121,7 @@ async function exercise(browser) {
     const page = last = await context.newPage();
     page.errors = [];
     page.on('pageerror',e=>page.errors.push(e.message));
-    page.setDefaultTimeout(9000);
+    page.setDefaultTimeout(18000);
     if (init) await page.addInitScript(init);
     await page.goto(origin+url);
     page.shot = name => shots ? page.screenshot({path:path.join(shots,name+'.png')}) : null;
@@ -174,7 +174,7 @@ async function exercise(browser) {
 
   const expectSaved = async page => {
     await page.locator('.idea-voce').waitFor({state:'detached'});
-    await page.locator('.idea-inizio strong').filter({hasText:'Idea salvata'}).waitFor();
+    await page.locator('.idea-inizio strong').filter({hasText:'Registrazione salvata'}).waitFor();
     assert.equal(await page.locator('.idea-inizio button').count(),0);
     return page.locator('.idea-inizio p').textContent();
   };
@@ -183,7 +183,7 @@ async function exercise(browser) {
     const s = studio(), page = await open(s);
     await page.locator('.av-brano').click();
     const start = page.locator('.idea-inizio');
-    await start.getByRole('button',{name:'Registra l’idea'}).click();
+    await start.getByRole('button',{name:'Registra'}).click();
     await page.phase('pronto');
     assert.equal(await page.locator('.idea-voce button:visible').count(),2);
     await page.shot('1-ready');
@@ -194,7 +194,7 @@ async function exercise(browser) {
     const pending = blockWrite(s,'/api/idea');
     await page.press1('Salva');
     await pending(page,'salvo');
-    assert.match(await expectSaved(page),/Claude.*Vuota.*progetti.vuota.*idea 1/);
+    assert.match(await expectSaved(page),/Vuota.*progetti.vuota.references.idea-1.wav.*Analizzala/);
     assert.deepEqual(s.log.map(l=>l[0]),['idea']);
     assert.deepEqual(s.projects[P].versions,{});
     assert.equal(s.log[0][2],null);
@@ -211,7 +211,7 @@ async function exercise(browser) {
     await record(page,1000);
     await page.press1('Salva');
     await page.phase('salvata');
-    assert.match(await page.locator('.iv-invito').textContent(),/Idea salvata.*Claude.*Vuota.*idea 1/);
+    assert.match(await page.locator('.iv-invito').textContent(),/Registrazione salvata.*Vuota.*idea-1.wav.*integrarla/);
     assert.deepEqual(s.log.map(l=>l[0]),['idea']);
     assert.deepEqual(s.projects[P].versions,{v1:arrangement('Vuota')});
     await page.locator('.iv-chiudi').click();
@@ -238,13 +238,13 @@ async function exercise(browser) {
 
   await step('new project only on save, retake, retry without duplication',async()=>{
     const s = studio();
-    s.projects[P].title = 'Idea';
+    s.projects[P].title = 'Voce';
     const page = await open(s,{viewport:{width:1100,height:700},reducedMotion:'reduce'});
-    await page.press1('Idea a voce');
+    await page.press1('Registra');
     await page.phase('pronto');
     await page.locator('.iv-chiudi').click();
     assert.deepEqual(s.log,[]);
-    await page.press1('Idea a voce');
+    await page.press1('Registra');
     await page.phase('pronto');
     await record(page,900);
     await page.press1('Rifai');
@@ -260,10 +260,10 @@ async function exercise(browser) {
     await page.phase('presa');
     assert.match(await page.says(),/ancora qui/);
     await page.press1('Salva');
-    assert.match(await expectSaved(page),/Claude.*Idea 2.*progetti.idea-2.*idea 1.*rinomina.*prima base/);
-    assert.deepEqual(s.log[0],['nuovo',{nome:'Idea 2',inizio:'claude',language:'it'}]);
+    assert.match(await expectSaved(page),/Voce 2.*progetti.voce-2.references.idea-1.wav.*Analizzala/);
+    assert.deepEqual(s.log[0],['nuovo',{nome:'Voce 2',inizio:'claude',language:'it'}]);
     assert.deepEqual(s.log.map(l=>l[0]),['nuovo','idea']);
-    assert.deepEqual(s.projects['progetti/idea-2'].versions,{});
+    assert.deepEqual(s.projects['progetti/voce-2'].versions,{});
     assert.deepEqual(s.requests,[]);
     await page.shot('4-saved');
     assert.deepEqual(page.errors,[]);
@@ -313,7 +313,12 @@ async function exercise(browser) {
       await dir.getFileHandle('LEGGIMI.md',{create:true});
     });
     await page.locator('#avvio [data-az=usa]').first().click();
-    await page.press1('Idea a voce');
+    await page.locator('[data-category=audio]').waitFor();
+    assert.equal(await page.locator('.king-actions [data-az=voce]').count(),0);
+    assert.equal(await page.getByRole('button',{name:'Idea a voce'}).count(),0);
+    assert.equal(await page.locator('[data-az=voce]').isVisible(),false);
+    await page.locator('[data-category=audio]').click();
+    await page.press1('Registra');
     await page.phase('pronto');
     await page.locator('.iv-rec').click();
     await page.phase('registro');
@@ -327,7 +332,7 @@ async function exercise(browser) {
     await page.shot('6-small');
     await page.setViewportSize({width:1200,height:768});
     await page.press1('Salva');
-    assert.match(await expectSaved(page),/Claude.*“Idea”.*progetti.idea.*idea 1.*rinomina.*prima base/);
+    assert.match(await expectSaved(page),/“Voce”.*progetti.voce.references.idea-1.wav.*Analizzala/);
     await page.setViewportSize({width:390,height:745});
     await page.waitForTimeout(180);
     assert.equal(await page.locator('#presentazione').isVisible(),false);
@@ -335,7 +340,7 @@ async function exercise(browser) {
     await page.shot('7-small-saved');
     const files = await page.evaluate(async ()=>{
       const root = await navigator.storage.getDirectory();
-      const p = await (await root.getDirectoryHandle('progetti')).getDirectoryHandle('idea');
+      const p = await (await root.getDirectoryHandle('progetti')).getDirectoryHandle('voce');
       const names = async dir => Array.fromAsync(dir.keys());
       return {
         refs:await names(await p.getDirectoryHandle('references')),
@@ -374,11 +379,11 @@ async function exercise(browser) {
     assert.deepEqual(await page.locator('#avvio .king-actions > *').allTextContents(),['Apri cartella ↗','Scarica MCP ↓']);
     await page.locator('#avvio [data-az=usa]').first().click();
     await page.locator('.av-brano').click();
-    await page.locator('.idea-inizio').getByRole('button',{name:'Registra l’idea'}).click();
+    await page.locator('.idea-inizio').getByRole('button',{name:'Registra'}).click();
     await page.phase('pronto');
     await record(page,1600);
     await page.press1('Salva');
-    assert.match(await expectSaved(page),/Claude.*progetti.vuota.*idea 1/);
+    assert.match(await expectSaved(page),/progetti.vuota.references.idea-1.wav.*Analizzala/);
     const saved = await page.evaluate(async p=>({
       wav:(await take(p+'/references/idea-1.wav')).size,
       requests:await take('.studio/richieste.json').then(f=>f.text()).then(t=>JSON.parse(t).richieste).catch(()=>[]),

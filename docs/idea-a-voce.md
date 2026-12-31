@@ -2,16 +2,20 @@
 
 > «Una trap lenta e cupa. Il basso fa così: *mmm mm mmm*. E la cassa: *bum, bum bum, tcha*.»
 
-Puoi parlare, canticchiare o fare la batteria con la bocca. Studio conserva la registrazione sul computer. Claude la analizza con Roccia MCP quando glielo chiedi.
+Puoi parlare, canticchiare o fare la batteria con la bocca. Studio conserva la registrazione sul computer. La tua AI la analizza con Roccia MCP quando glielo chiedi.
 
 ## In Studio
 
-1. Collega la cartella e scegli **Idea a voce**. Se vuoi aggiungere un’idea a un progetto che hai già aperto, usa **Registra l’idea** o **Azioni**.
-2. Premi il pulsante rosso, racconta la tua idea e premi di nuovo per fermarti. Hai fino a cinque minuti.
-3. Scegli **Rifai** per riprovare o **Salva** per conservare la registrazione. Dalla pagina iniziale, Salva crea un progetto chiamato **Idea**, **Idea 2** e così via. Il progetto contiene il WAV e resta senza versioni musicali.
-4. Quando compare **Idea salvata**, usa il nome e il percorso mostrati in Studio nella chat di Claude. Per esempio, «Apri Idea (progetti/idea) con Roccia MCP, ascolta l’idea 1, rinomina il progetto e crea una prima base modificabile».
+1. Collega la cartella Roccia MCP sul computer. In **I tuoi progetti** scegli **Audio → Registra**. Puoi registrare anche senza un brano. In un progetto vuoto usa direttamente **Registra**.
+2. Premi il pulsante rosso, canta il ritmo del beat e premi di nuovo per fermarti. Hai fino a cinque minuti.
+3. Scegli **Rifai** per riprovare o **Salva** per conservare la registrazione. Da Audio il salvataggio crea un progetto chiamato **Voce**, **Voce 2** e così via. Il WAV resta sul computer. Nessuna analisi parte da sola.
+4. Quando compare **Registrazione salvata**, indica nella tua chat il file mostrato. Puoi scrivere «Ho registrato il ritmo in progetti/voce/references/idea-1.wav. Analizzalo e proponi un beat con cassa asciutta, basso caldo e archi. Lasciami ascoltare la prima versione in Studio».
 
-Il titolo può cambiare senza spostare la cartella. Quando Claude salva la prima versione, la trovi in Tela.
+Se hai già una base e vuoi incidere una traccia musicale, usa **+ Voce** in Tela. In chat indica progetto, versione e numero della take che vuoi far analizzare. Il registratore di Audio salva invece il riferimento separato dal mix.
+
+Con MCP, per un riferimento già salvato usa `voice_idea` con `action="list"` nel progetto corrispondente. Controlla il percorso e invoca `action="listen"` con `idea=N` sul numero indicato. Conserva la registrazione originale e chiedi conferma se la scelta fra più take è ambigua.
+
+Il titolo può cambiare senza spostare la cartella. Quando la tua AI salva la prima versione, la trovi in Tela.
 
 ## In chat
 
@@ -33,7 +37,7 @@ Un messaggio dettato in chat arriva all’AI soltanto come testo. Per farle sent
 
 ## Cosa controllare
 
-L’ascolto è una stima. Una voce scivola fra le note e il tempo può risultare la metà o il doppio. Claude può segnalarti le letture incerte e chiederti un chiarimento prima di comporre. Il genere dedotto è un punto di partenza che puoi cambiare.
+L’ascolto è una stima. Una voce scivola fra le note e il tempo può risultare la metà o il doppio. La tua AI può segnalarti le letture incerte e chiederti un chiarimento prima di comporre. Il genere dedotto è un punto di partenza che puoi cambiare.
 
 Se scegli una registrazione fra tante, l’anteprima proposta in chat indica il suo numero. Puoi chiedere «Prima di salvare, dimmi cosa hai tenuto della mia voce e cosa hai aggiunto». Se correggi tempo o tonalità durante l’ascolto, la bozza conserva la correzione. A parità di registrazione il tempo indicato da te ha la precedenza sul metronomo, che a sua volta precede il numero riconosciuto nel parlato.
 

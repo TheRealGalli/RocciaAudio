@@ -3,7 +3,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, copyFileSync, rmSync } from 'node:fs';
+import { readdirSync, mkdtempSync, copyFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,7 +12,7 @@ import { installDom } from './dom-stub.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const WEB_JS = join(here, '../../../src/roccia_music/studio/web/js');
-const BACKBONE = ['lingua.js', 'cestino-progetti.js', 'progetti-ui.js', 'varianti.js', 'bozza.js', 'store.js', 'glyph.js', 'model.js', 'api.js', 'studio-locale.js', 'app.js', 'palette.js', 'claude.js', 'folder.js', 'intro.js', 'portal.js', 'dock.js', 'nota.js', 'ascolta.js', 'mixer.js', 'linee-voce.js', 'manopole.js', 'mix-auto.js', 'auto-voce.js', 'gesto.js', 'protezioni.js', 'take-edit.js', 'ingressi.js', 'libreria-locale.js', 'cerca-stelle.js', 'nomi-suoni.js', 'termini-suoni.js', 'import-files.js', 'vista-geo.js', 'mini-ruota.js', 'row-refs.js', 'demo-host.js', 'download.js'];
+const BACKBONE = [...readdirSync(WEB_JS).filter(f => /^review.*[.]js$/.test(f)), 'lingua.js', 'cestino-progetti.js', 'progetti-ui.js', 'varianti.js', 'bozza.js', 'store.js', 'glyph.js', 'model.js', 'api.js', 'studio-locale.js', 'app.js', 'palette.js', 'claude.js', 'folder.js', 'intro.js', 'portal.js', 'dock.js', 'nota.js', 'ascolta.js', 'mixer.js', 'linee-voce.js', 'manopole.js', 'mix-auto.js', 'auto-voce.js', 'gesto.js', 'protezioni.js', 'take-edit.js', 'ingressi.js', 'libreria-locale.js', 'cerca-stelle.js', 'nomi-suoni.js', 'termini-suoni.js', 'import-files.js', 'vista-geo.js', 'mini-ruota.js', 'row-refs.js', 'demo-host.js', 'download.js'];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('boot without views, audio or midi: folder screen, silent audio stub, quiet notes', async () => {

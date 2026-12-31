@@ -105,3 +105,18 @@ test('missing, conflicting or interrupted Audio setup never creates new folders 
     }
   }
 });
+
+test('Vision alone stays read-only and cannot hide an Audio conflict',async t=>{
+  const writes=[]
+  const vision={'Roccia Vision/visions.js':'','Roccia Vision/projects/film/model.obj':''}
+  let files=vision
+  globalThis.window={showDirectoryPicker:async()=>directory(files,writes)}
+  t.after(()=>{delete globalThis.window})
+  const api=folderApi(null,null,true)
+  await api.setupFolder({azione:'usa'})
+  assert.equal(api.visionOnly,true)
+  assert.ok(api.reviewDirectory)
+  files={...workspaceFiles,...moduleFiles,...vision}
+  await assert.rejects(api.setupFolder({azione:'usa'}),{codice:'installazione'})
+  assert.deepEqual(writes,[])
+})

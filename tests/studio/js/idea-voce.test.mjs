@@ -18,15 +18,15 @@ test('the drawing fills from the left and doubles, up to five minutes', () => {
 });
 
 test('new ideas get a distinct, readable title, ignoring case and whitespace', () => {
-  assert.equal(T.ideaTitle(), 'Idea');
-  assert.equal(T.ideaTitle(['IDEA', ' Idea 2 ', 'Idea 4'].map(titolo => ({ titolo }))), 'Idea 3');
+  assert.equal(T.ideaTitle(), 'Voce');
+  assert.equal(T.ideaTitle(['VOCE', ' Voce 2 ', 'Voce 4'].map(titolo => ({ titolo }))), 'Voce 3');
 });
 
 test('the handoff names the project and take, preserving existing work', () => {
   const idea = { p: 'progetti/idea-3', title: 'Idea 3', n: 2 };
-  assert.match(T.chatRequest(idea), /Claude.*“Idea 3”.*progetti.idea-3.*idea 2.*rinomina.*prima base modificabile/);
+  assert.match(T.chatRequest(idea), /“Idea 3”.*progetti.idea-3.references.idea-2.wav.*Analizzala.*beat/);
   assert.doesNotMatch(T.chatRequest({ ...idea, title: 'Vuota' }), /rinomina/);
-  assert.doesNotMatch(T.chatRequest({ ...idea, existing: true }), /rinomina|prima base/);
+  assert.match(T.chatRequest({ ...idea, existing: true }), /integrarla/);
 });
 
 test('closing before audio unlock never opens a microphone afterwards', async () => {

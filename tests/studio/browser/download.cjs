@@ -48,15 +48,19 @@ async function run(page,origin) {
   }
   await page.evaluate(()=>window.cancelPicker=false);
   await start.click();
-  const linked=page.locator('#avvio .av-brano, #avvio .king-linked');
-  try { await linked.first().waitFor({timeout:100000}); }
+  // The new workspace starts with no projects. Wait for module discovery,
+  // not a song row or the pre-installation landing page.
+  const linked=page.locator('#avvio .rv-filter').filter({hasText:italian?'Vision da aggiungere':'Vision not installed'});
+  try { await linked.waitFor({timeout:100000}); }
   catch(e) { console.error(errors,await page.locator('#avvio').innerText().catch(()=>null)); throw e; }
   const result=await page.evaluate(async()=>{
     const parent=await navigator.storage.getDirectory();
     const workspace=await parent.getDirectoryHandle('Roccia MCP');
     const names=[];
     for await(const [key,handle] of workspace.entries()) if(handle.kind==='directory') names.push(key);
-    if(JSON.stringify(names)!=='["Roccia Audio"]') throw Error('Unexpected root directories: '+names);
+    if(JSON.stringify(names.sort())!=='["Roccia Audio","Roccia Vision"]') throw Error('Unexpected root directories: '+names);
+    const vision=await workspace.getDirectoryHandle('Roccia Vision');
+    for await(const entry of vision.keys()) throw Error('Unexpected Vision content: '+entry);
     for(const f of ['Roccia MCP.html','AGENTS.md','CLAUDE.md','LEGGIMI.md','roccia.json']) await workspace.getFileHandle(f);
     const root=await workspace.getDirectoryHandle('Roccia Audio');
     const engine=await root.getDirectoryHandle('motore');
@@ -73,9 +77,14 @@ async function run(page,origin) {
   });
   assert(result>0);
   assert.equal(await start.count(),0);
-  await page.locator('#avvio .king-linked').waitFor();
-  assert.equal(await page.locator('#avvio .king-location').count(),0);
-  assert.equal(await page.locator('#avvio [data-az=usa]').textContent(),initial[0]);
+  assert.equal(await page.locator('#avvio .king-location .av-nome').textContent(),'Roccia MCP');
+  assert(await page.locator('#avvio .king-location [data-az=cartella]').isEnabled());
+  assert.equal(await page.locator('#avvio .av-brano').count(),0);
+  assert.equal(await linked.locator('[data-category=all] small').textContent(),'0');
+  // Remember the common root instead of silently narrowing it to Audio.
+  await page.reload();
+  await linked.waitFor();
+  assert.equal(await page.locator('#avvio .king-location .av-nome').textContent(),'Roccia MCP');
   assert.deepEqual(errors,[]);
   console.log('Desktop package opened with',result,'playable starter files');
 }

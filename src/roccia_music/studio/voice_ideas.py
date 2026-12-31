@@ -348,7 +348,7 @@ def recorder_link(project: Path) -> dict:
                           hint=f"Create the project under {root / 'progetti'} or ask the user for an audio file")
     return {"url": f"{info['url']}&idea={quote(F.rel_of(root, project), safe='/')}",
             "tell_the_user": "Give this link. In Chrome or Edge they press the red dot, describe the beat with the voice "
-                             "(talk, hum, mouth drums) and stop. Then they can build the base there or come back to the chat. "
+                             "(talk, hum, mouth drums) and stop. Choose Save and tell the assistant in chat which recording to analyze. "
                              "A voice memo from the phone works too: ask for the file path."}
 
 

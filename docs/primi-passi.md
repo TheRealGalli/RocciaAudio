@@ -35,6 +35,8 @@ Riavvia il client se richiesto. Per i dettagli leggi [la guida](https://github.c
 
 Chiedi in chat «Crea un progetto techno a 136 BPM. Fammi vedere prima la cassa e poi il basso». Apri il titolo appena compare. Un clic destro sul numero di una riga copia il riferimento da incollare in chat. Puoi registrare la voce e le doppie, salvare una nuova versione e chiedere un master della versione scelta.
 
+Puoi anche partire dalla tua voce. Nella pagina dei progetti scegli **Audio → Registra**, canta il ritmo e salva. Indica il file mostrato nella tua chat e chiedi «Analizza la registrazione e proponi un beat con cassa asciutta e basso caldo».
+
 ### Dove trovi le cose dentro Audio
 
 - **progetti/** contiene una cartella per brano, con note, versioni, registrazioni ed esportazioni.
@@ -76,6 +78,8 @@ Restart the client if prompted. See the [installation guide](https://github.com/
 ### 3 · Make your first song
 
 Ask in chat, “Create a techno track at 136 BPM. Show me the kick first, then the bass.” Open the project as soon as its title appears. Right-click a row number to copy a reference and paste it into chat. You can record vocals and doubles, save a new version and ask for a master of the one you choose.
+
+You can also start with your voice. On the projects page choose **Audio → Record**, hum the rhythm and save. Give your AI the displayed file path and ask it to analyze the recording and suggest a beat with the sounds you want.
 
 ### Where to find your files inside Audio
 

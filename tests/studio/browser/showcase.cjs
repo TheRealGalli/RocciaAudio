@@ -46,6 +46,9 @@ async function test(page) {
     await help.waitFor();
     assert.equal(await page.locator('.sc-head [data-az=come]').innerText().then(s=>s.trim().toLowerCase()),'come funziona');
     assert.equal(await page.locator('.sc-head [data-az=demo],.sc-head nav span,#avvio [data-az=demo]:visible').count(),0);
+    assert(await page.locator('#presentazione').isVisible());
+    assert.equal(await page.locator('#avvio').evaluate(el=>el.inert && el.hidden),true);
+    assert.equal(await page.locator('#avvio [data-az=usa],.rv-filter,.rv-reader').count(),0);
   }
   await help.tap();
   await page.locator('dialog.king-guide[open]').waitFor();

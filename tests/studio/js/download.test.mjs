@@ -78,9 +78,17 @@ test('downloads publish the module library last and interrupted downloads cannot
       assert.equal(written.at(-1),index);
       assert.deepEqual(written.sort(),Object.keys(modular).sort());
     }
-    assert(created.every(key=>key.startsWith('Roccia MCP/Roccia Audio')));
+    assert.deepEqual(created.filter(key=>!key.startsWith('Roccia MCP/Roccia Audio')), ['Roccia MCP/Roccia Vision'])
+    assert(!written.some(key=>key.startsWith('Roccia MCP/Roccia Vision')));
     assert(created.includes('Roccia MCP/Roccia Audio/progetti'));
     await assert.rejects(write(),/già/);
   }
   await assert.rejects(writePackage({name:'Roccia Audio'},modular,()=>{}),/destinazione/);
 });
+
+test('only an empty Vision placeholder is part of the starter',()=>{
+ const slot='Roccia MCP/Roccia Vision/'
+ assert.equal(entries({...modular,[slot]:new Uint8Array()}).length,entries(modular).length)
+ assert.throws(()=>entries({...modular,[slot+'projects/foo.obj']:new Uint8Array()}))
+ assert.throws(()=>entries({...modular,[slot]:new Uint8Array([0])}))
+})

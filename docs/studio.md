@@ -1,6 +1,6 @@
 # Vibe Producer · Roccia Audio
 
-[Novità della V11](v11.md) · [Idea a voce](idea-a-voce.md) · [Effetti sulla voce](voce-creativa.md) · [Confronta master](master-trials.md) · [Forma e interventi MCP](producer-tools.md) · [Automazioni](automazione.md) · [MIDI](midi-studio.md)
+[Novità della V11](v11.md) · [Registra la voce](idea-a-voce.md) · [Effetti sulla voce](voce-creativa.md) · [Confronta master](master-trials.md) · [Forma e interventi MCP](producer-tools.md) · [Automazioni](automazione.md) · [MIDI](midi-studio.md)
 
 [Produzione in diretta e suoni cinematografici](v7.md). Apri il progetto appena compare il titolo.
 La Tela segue i passaggi pubblicati con `studio_live`. Durante la bozza puoi ascoltare. Alla conferma della

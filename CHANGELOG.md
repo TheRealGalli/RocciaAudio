@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.4 · Your projects
+
+- Browse Audio and read-only Vision work on desktop. Link an existing separate Vision folder without moving it.
+- Inspect scene revisions, particle samples, facial morph targets and media overlays. Verify the precise saved Audio version before opening a link.
+- Record a voice take from Audio and reference the saved WAV in a conversation with your AI.
+- Archive or restore songs in place in browser folder mode. Keep previous files and references.
+- Allow a reserved empty Vision directory in the combined workspace ZIP.
+
 ## 0.15.3 · Public module links in Studio
 
 Studio now presents Vision as a public, separate download in the welcome page and the desktop and mobile guides. The mobile download area links directly to the module directory.

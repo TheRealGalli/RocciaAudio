@@ -21,7 +21,7 @@ function fixture() {
       if(!items.has(key) && create) {
         const node=kind==='directory' ? dir(key,d) : {
           kind,name:key,parent:d,isSameEntry:async h=>h===node,
-          getFile:async()=>node.file,
+          getFile:async()=>node.file ?? new File([],key),
           async createWritable() {
             let tmp;
             return {
@@ -176,4 +176,32 @@ test('refuses to start trashing when the connected folder loses write permission
   await assert.rejects(trashProject(root,summary),{name:'NotAllowedError'});
   assert(!wrote);
   assert(get(summary.p+'/project.json'));
+});
+
+import { archiveIndex, markArchived } from '../../../src/roccia_music/studio/web/js/cestino-progetti.js';
+
+test('folder archive changes only Studio metadata and is reversible without copying the project',async()=>{
+  const {root,summary,hooks,get,put}=await setup();
+  const master=await put('progetti/idea/renders/v1/master.wav',new Uint8Array([5,4,0]));
+  const project=get(summary.p), version=get(summary.p+'/arrangements/v1.json');
+  hooks.remove=()=>assert.fail('never remove files');
+  assert.equal((await archiveIndex(root))(summary),false);
+  await markArchived(root,summary,true);
+  assert.equal((await archiveIndex(root))(summary),true);
+  assert.equal((await archiveIndex(root))({...summary,creato:'tomorrow'}),false);
+  await assert.rejects(markArchived(root,summary,true));
+  await markArchived(root,summary,false);
+  assert.equal((await archiveIndex(root))(summary),false);
+  assert.equal(get(summary.p),project);
+  assert.equal(get(summary.p+'/arrangements/v1.json'),version);
+  assert.equal(get(summary.p+'/renders/v1/master.wav'),master);
+});
+
+test('rejects live, stale, out-of-project and unowned archive metadata',async()=>{
+  const {root,summary,put}=await setup();
+  for(const patch of [{live:true},{titolo:'Other'},{creato:'other'},{p:'progetti/../idea'}])
+    await assert.rejects(markArchived(root,{...summary,...patch},true));
+  const other=await put('.studio/archivio-progetti/idea.json','{"other":true}');
+  await assert.rejects(markArchived(root,summary,true));
+  assert.equal(await (await other.getFile()).text(),'{"other":true}');
 });
