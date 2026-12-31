@@ -84,6 +84,8 @@ def check_archive(archive, label, tracked):
                 or any(not part or part.endswith((".", " ")) for part in key.split("/"))
                 or kind not in (0, stat.S_IFDIR if item.is_dir() else stat.S_IFREG)):
             raise SystemExit(f"Unsafe archive entry in {label}: {name!r}")
+        if starter and item.is_dir() and item.create_system == 3 and (item.external_attr >> 16) & 0o700 != 0o700:
+            raise SystemExit(f"Inaccessible workspace directory: {name!r}")
         seen.add(key)
         if starter:
             if name in portal:

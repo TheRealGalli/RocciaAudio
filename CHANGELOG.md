@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.1 · Portable starter folders
+
+Both starter ZIPs now set Unix directory permissions explicitly. On macOS and Linux, extractors
+that preserve permissions can open the engine and write to the empty workspace folders.
+If an earlier extraction is inaccessible, extract the new starter in an empty location. Keep existing work separate.
+
 ## 0.15.0 · Roccia Audio, vocal chains and mix diagnostics
 
 ### Audio distribution

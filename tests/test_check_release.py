@@ -52,6 +52,11 @@ def test_standalone_build_from_small_git_snapshot(tmp_path, monkeypatch):
     build_download.build(dest)
     with ZipFile(dest) as archive:
         assert set(archive.namelist()) == set(starter("Roccia Audio/")) | {"Roccia Audio/motore/" + path for path in files}
+        for entry in archive.infolist():
+            if entry.is_dir():
+                assert entry.create_system == 3
+                assert entry.external_attr >> 16 == stat.S_IFDIR | 0o755
+                assert entry.external_attr & 0x10
         assert archive.read("Roccia Audio/Roccia MCP.html") == b"studio"
         assert json.loads(archive.read("Roccia Audio/motore/libreria.json")) == index
 
@@ -125,3 +130,14 @@ def test_reject_symlink_and_case_collisions():
         verify({link: b"file"})
     with pytest.raises(SystemExit):
         verify({"a.js": b"1", "A.js": b"2"})
+
+
+@pytest.mark.parametrize("entries", [starter("Roccia Audio/"), workspace()])
+def test_reject_inaccessible_module_directories(entries):
+    name = next(key for key in entries if key.endswith("motore/"))
+    bad = ZipInfo(name)
+    bad.create_system = 3
+    bad.external_attr = 0o600 << 16
+    entries[bad] = entries.pop(name)
+    with pytest.raises(SystemExit, match="Inaccessible"):
+        verify(entries)

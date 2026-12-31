@@ -46,9 +46,15 @@ def build(dest: Path, tree="HEAD"):
         out = dest.with_suffix(".zip.tmp")
         with ZipFile(out, "w") as archive:
             for d in ("progetti", "suoni-miei", ".studio", "motore"):
-                archive.writestr(ZipInfo(f"{NAME}/{d}/"), b"")
+                # Info-ZIP restores Unix permissions. A bare ZipInfo defaults to
+                # 0600, which prevents even the owner from entering a directory.
+                entry = ZipInfo(f"{NAME}/{d}/")
+                entry.create_system = 3
+                entry.external_attr = (0o40755 << 16) | 0x10
+                archive.writestr(entry, b"")
             for name, file in sorted(payload.items()):
                 entry = ZipInfo(f"{NAME}/{name}")
+                entry.create_system = 3
                 entry.external_attr = 0o100644 << 16
                 archive.writestr(entry, file.read_bytes(), compress_type=ZIP_DEFLATED)
         with ZipFile(out) as check:

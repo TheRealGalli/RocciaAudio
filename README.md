@@ -1,4 +1,4 @@
-# Roccia Audio · 0.15.0
+# Roccia Audio · 0.15.1
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-Apache%202.0-2bb24c?style=for-the-badge" alt="License: Apache 2.0"></a>
@@ -25,7 +25,7 @@ Claude or another MCP client writes a score you can edit. Your computer plays it
 instruments and synthesizers, mixes the tracks and masters the version you choose.
 
 **[Try Studio](https://rocciamcp.com/)** · **[Download Roccia MCP with Audio](https://rocciamcp.com/Roccia%20MCP.zip)** ·
-[Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.0/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
+[Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.1/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
 
 For example, this line places two claps in the score.
 
@@ -35,7 +35,7 @@ For example, this line places two claps in the score.
 
 Change `12` to `13` and that clap lands one sixteenth later. The rest of the arrangement stays where it was.
 
-**[New in 0.15.0](CHANGELOG.md)** · Filter seven [vocal chains](skill/roccia-music/references/vocals.md)
+**[New in 0.15.1](CHANGELOG.md)** · Filter seven [vocal chains](skill/roccia-music/references/vocals.md)
 by role, from lead to ad-lib. Check a quiet phrase before cutting its backing and catch silent channels
 or stereo cancellation. The [Audio starter](docs/install.md) works on its own or inside Roccia MCP.
 

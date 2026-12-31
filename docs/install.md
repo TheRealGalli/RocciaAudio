@@ -26,7 +26,7 @@ Use one of these paths. The **Audio folder** is always the folder immediately ab
 | Starting point | Audio folder | What to do |
 |---|---|---|
 | [Roccia MCP website](https://rocciamcp.com/) | `Roccia MCP/Roccia Audio/` | Choose **Download MCP** in a desktop browser or extract [Roccia MCP.zip](https://rocciamcp.com/Roccia%20MCP.zip) once in an empty location. |
-| Standalone [RocciaAudio.zip](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.0/RocciaAudio.zip) from [Audio releases](https://github.com/TheRealGalli/RocciaAudio/releases) | `Roccia Audio/` | Extract once in an empty location. To add Audio to a fresh portal, extract inside `Roccia MCP/` only if no audio installation is present. |
+| Standalone [RocciaAudio.zip](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.1/RocciaAudio.zip) from [Audio releases](https://github.com/TheRealGalli/RocciaAudio/releases) | `Roccia Audio/` | Extract once in an empty location. To add Audio to a fresh portal, extract inside `Roccia MCP/` only if no audio installation is present. |
 | Existing installation | The folder already containing `motore/`, often `Roccia MCP/` | Leave all files in place. See [updates](#updates-and-existing-installations). |
 | Source only | For a new workspace use `Roccia MCP/Roccia Audio/` | Follow the source steps below. |
 
