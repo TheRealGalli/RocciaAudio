@@ -1,0 +1,53 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.tox/
+.venv*/
+venv/
+# Keep Roccia MCP renders and local outputs out of Git
+out/
+renders/
+*.rmpack
+*.rmpack.part*
+*.rmpack.*
+/roccia-sounds.json
+/SHA256SUMS
+# large audio stays out of git except the curated starter set
+*.wav
+*.flac
+*.mp3
+*.m4a
+*.aif
+*.aiff
+!src/roccia_music/sounds/starter/**/*.wav
+!src/roccia_music/sounds/starter/**/*.flac
+!tests/fixtures/**/*.wav
+.DS_Store
+
+# The four original Supercastle arrangements in the public Studio demonstration
+!src/roccia_music/studio/web/demo/supercastle-*.mp3
+
+/scripts/showcase/node_modules/
+
+# Local workspace, project commands and visual exports
+.studio/
+progetti/
+projects/
+suoni-miei/
+archivio/
+*.rvp
+*.blend
+*.glb
+*.mov
+*.mp4
+*.timing.json
+.env
+.env.*
