@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="#listen"><b>Listen</b></a> ·
   <a href="#start-in-one-sentence"><b>Start</b></a> ·
   <a href="#find-a-synth-by-sound"><b>Preset search</b></a> ·
   <a href="#what-your-ai-gets"><b>What your AI gets</b></a> ·
@@ -36,6 +37,22 @@ instruments and synthesizers, mixes the tracks and masters the version you choos
 
 **[Try Studio](https://rocciamcp.com/)** · **[Download Roccia MCP with Audio](https://rocciamcp.com/Roccia%20MCP.zip)** ·
 [Download Audio only](https://github.com/TheRealGalli/RocciaAudio/releases/download/v0.15.4/RocciaAudio.zip) · [Guida in italiano](docs/primi-passi.md)
+
+## Listen
+
+Three beats from the album **SUPERPERSONA**. Click a title to play it.
+
+| Track | Style | What to listen for |
+|---|---|---|
+| ▶ **[La Coda](https://www.rocciamusic.com/mp3%20track/La%20Coda%20-%20Beat.mp3)** | Drift phonk · 130 BPM · B minor | The cowbell swings left and right like a pendulum. It also drives the [Pinball Reel](https://rocciamcp.com/reel/pinball.mp4) |
+| ▶ **[Le Branchie](https://www.rocciamusic.com/mp3%20track/Le%20Branchie%20-%20Beat.mp3)** | Synthwave · 108 BPM · G minor | The base of the [Cube Reel](https://rocciamcp.com/reel/cube.mp4), made in Roccia Vision |
+| ▶ **[I Nervi](https://www.rocciamusic.com/mp3%20track/I%20Nervi%20-%20Beat.mp3)** | Neurofunk · 153 BPM · E♭ minor | Breakbeats, a growling bass and electric sparks |
+
+Each beat began as a score written in code, outside the MCP tools. All three now open in Studio as projects you can edit.
+Some of their sounds come from a private library, so the projects are not in this repository.
+The whole album is on [RocciaMusic.com](https://www.rocciamusic.com).
+
+## Change a note
 
 For example, this line places two claps in the score.
 
